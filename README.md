@@ -41,7 +41,7 @@ tests/            # Reserved for application tests
 
 ## Current module status
 
-Module 5 is complete on the `dev` branch. It preserves M1–M4, adds a pure deterministic clinical safety engine, and keeps `/calculator` clinically gated because no verified protocols or production safety rules are supplied.
+Module 6 is complete on the `dev` branch. It preserves M1–M5, adds medication search and session-based selection, and keeps `/calculator` clinically gated because no verified protocols or production safety rules are supplied.
 
 ### M2 patient management
 
@@ -81,9 +81,9 @@ M2 did not implement medication databases, dosage calculations, prescriptions, o
 
 ## M4 and upcoming modules
 
-Future work may add verified formulation content, prescription summaries, and clinical references. These are intentionally not implemented in M5.
+Future work may add verified formulation content, prescription summaries, and clinical references. These remain outside the completed M1–M6 scope.
 
-The next module after M5 is medication search and selection enhancement. It must be approved separately before implementation.
+Medication selection does not authorize prescribing or dose calculation. Every future progression must continue through M4 and M5.
 
 ### M4 dosage calculation engine
 
@@ -107,6 +107,14 @@ The calculation engine is an engineering implementation. No clinically verified 
 - Results include a structured audit trail with evaluation id/timestamp, references, evaluated and skipped rules, issues, warnings, and an explanation. `APPROVED_FOR_NEXT_STAGE` means only that configured software checks passed; it is not clinical or prescribing approval.
 
 The clinical safety engine is an engineering framework. It does not constitute a clinically validated prescribing system. Clinical rules require reliable sources and qualified professional review before activation.
+
+### M6 medication search and selection
+
+- `/medicines` provides generic/brand search, category and verification filters, formulation availability filtering, result counts, clear filters, empty states, and detail views.
+- The calculator workflow reuses the same catalogue for a session-only medication selection. Changing or clearing a medication clears its formulation selection.
+- Formulation controls render only when the selected record actually contains formulation data; no missing strengths, routes, or brands are inferred.
+- Selection converts the displayed catalogue item back to the canonical `MedicationRecord` and invokes the M5 safety engine. Current `UNVERIFIED` records, missing protocols, and missing patient information remain blocked.
+- No medication selection is a prescribing recommendation, dose calculation, prescription, or authorization for treatment.
 
 ## Safety
 

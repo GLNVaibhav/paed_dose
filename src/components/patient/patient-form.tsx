@@ -12,7 +12,7 @@ import { calculateAgeFromDob, formatAge, MANUAL_REVIEW_WEIGHT_KG, sameAge, valid
 
 const emptyDraft: PatientDraft = { reference: "", age: { years: null, months: null }, dateOfBirth: "", weightKg: "", heightCm: "" };
 
-export function PatientForm() {
+export function PatientForm({ onPatientChange }: { onPatientChange?: (patient: Patient | null) => void }) {
   const [draft, setDraft] = useState<PatientDraft>(emptyDraft);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [errors, setErrors] = useState<ValidationErrors>({});
@@ -85,6 +85,7 @@ export function PatientForm() {
     setErrors(result.errors);
     if (!result.patient) return;
     setPatient(result.patient);
+    onPatientChange?.(result.patient);
     setIsSaved(true);
     setIsEditing(false);
   }
@@ -92,6 +93,7 @@ export function PatientForm() {
   function handleClear() {
     setDraft(emptyDraft);
     setPatient(null);
+    onPatientChange?.(null);
     setErrors({});
     setConflict(null);
     setIsSaved(false);
