@@ -41,7 +41,7 @@ tests/            # Reserved for application tests
 
 ## Current module status
 
-Module 6 is complete on the `dev` branch. It preserves M1–M5, adds medication search and session-based selection, and keeps `/calculator` clinically gated because no verified protocols or production safety rules are supplied.
+Module 6.5 is complete on the `dev` branch. It preserves M1–M6, adds a development-only clinical protocol governance workflow, and keeps `/calculator` clinically gated because no verified protocols or production safety rules are supplied.
 
 ### M2 patient management
 
@@ -115,6 +115,18 @@ The clinical safety engine is an engineering framework. It does not constitute a
 - Formulation controls render only when the selected record actually contains formulation data; no missing strengths, routes, or brands are inferred.
 - Selection converts the displayed catalogue item back to the canonical `MedicationRecord` and invokes the M5 safety engine. Current `UNVERIFIED` records, missing protocols, and missing patient information remain blocked.
 - No medication selection is a prescribing recommendation, dose calculation, prescription, or authorization for treatment.
+
+### M6.5 clinical protocol management
+
+- `/protocols` provides a local development-only protocol dashboard, registry, editor, review interface, lifecycle status display, and version traceability.
+- Protocol lifecycle transitions are controlled by pure workflow functions: `DRAFT`, `SOURCE_PENDING`, `UNDER_CLINICAL_REVIEW`, `REVISION_REQUIRED`, `APPROVED`, `ACTIVE`, `REJECTED`, and `ARCHIVED`.
+- The five research-priority templates are empty draft records for Paracetamol, Ibuprofen, Cetirizine, Amoxicillin, and Ondansetron. No dose values, frequencies, durations, age/weight limits, concentrations, brands, contraindications, interactions, or sources are populated.
+- `src/data/protocol-sources.ts` is an intentionally empty source registry. Protocol submission requires source IDs that resolve to traceable, acceptable-quality registry entries; structural completeness does not establish clinical correctness.
+- Review records require reviewer identity, role, comments, source material, professional qualification, and approval evidence for an approval decision. Rejection and revision requests cannot activate a protocol.
+- The M4 bridge can materialize a calculation-ready `DosageProtocol` only from an active, fully structured, source-backed, qualifiedly reviewed record with a verified medication and explicit activation authorization. The production UI supplies no activation authorization, so no calculation-ready protocol is currently available.
+- Local React state is development-only and not a secure multi-user approval system. Authentication, authorization, audit persistence, conflict handling, and qualified professional identity verification must be implemented before clinical activation.
+
+The system does not currently contain clinically approved paediatric dosage protocols. It must not be used for prescribing or patient treatment.
 
 ## Safety
 
