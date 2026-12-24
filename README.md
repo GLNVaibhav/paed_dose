@@ -41,7 +41,7 @@ tests/            # Reserved for application tests
 
 ## Current module status
 
-Module 3 is complete on the `dev` branch. It preserves M1 and M2 and adds a structured medication catalogue at `/medicines`.
+Module 4 is complete on the `dev` branch. It preserves M1–M3, adds a pure deterministic calculation engine, and keeps `/calculator` clinically gated because no verified protocols are supplied.
 
 ### M2 patient management
 
@@ -79,11 +79,22 @@ M2 did not implement medication databases, dosage calculations, prescriptions, o
 3. Keep the record `UNVERIFIED` or `UNDER_REVIEW` until an independent review is complete; do not expose formulations or routes before verification.
 4. Run lint, typecheck, build, and the medication search/detail workflow before committing.
 
-## Upcoming modules
+## M4 and upcoming modules
 
-Future work may add verified formulation content, deterministic weight-based calculations, safety validation, prescription summaries, and clinical references. These are intentionally not implemented in M3.
+Future work may add verified formulation content, safety validation, prescription summaries, and clinical references. These are intentionally not implemented in M4.
 
-The next module after M3 is the dosage calculation engine. It must be approved separately before implementation.
+The next module after M4 is the clinical safety engine. It must be approved separately before implementation.
+
+### M4 dosage calculation engine
+
+- Pure engine code lives under `src/modules/calculator/` and is independent of React components.
+- The protocol model supports `MG_PER_KG_PER_DOSE`, `MG_PER_KG_PER_DAY`, and `FIXED_DOSE`, explicit frequency, age/weight boundaries, route/formulation compatibility, verification status, source references, protocol version, and rounding policy.
+- Supported mathematical operations are weight-based per-dose, weight-based daily-dose, fixed-dose, explicit mg/mL liquid conversion, and explicit tablet-strength conversion.
+- Results preserve unrounded and rounded values, daily and individual dose values where applicable, protocol version, rounding metadata, validation status, blocking reasons, warnings, and a calculation timestamp.
+- Invalid inputs, unverified medication/protocol records, unsupported routes/formulations, missing concentrations, boundary violations, missing rounding policies, and maximum-dose violations are blocked with typed error codes. Excessive results are never silently clamped.
+- Synthetic fixtures under `tests/fixtures/` are test-only and never imported by production routes or catalogue data.
+
+The calculation engine is an engineering implementation. No clinically verified dosage protocols are currently supplied. It must not be used for prescribing or patient treatment.
 
 ## Safety
 
