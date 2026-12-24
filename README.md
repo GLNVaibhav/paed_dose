@@ -41,7 +41,7 @@ tests/            # Reserved for application tests
 
 ## Current module status
 
-Module 6.5 is complete on the `dev` branch. It preserves M1–M6, adds a development-only clinical protocol governance workflow, and keeps `/calculator` clinically gated because no verified protocols or production safety rules are supplied.
+Module 7 is complete on the `dev` branch. It preserves M1–M6.5, adds traceable results and prescription-style presentation, and keeps `/calculator` and `/results` clinically gated because no verified protocols or production safety rules are supplied.
 
 ### M2 patient management
 
@@ -127,6 +127,15 @@ The clinical safety engine is an engineering framework. It does not constitute a
 - Local React state is development-only and not a secure multi-user approval system. Authentication, authorization, audit persistence, conflict handling, and qualified professional identity verification must be implemented before clinical activation.
 
 The system does not currently contain clinically approved paediatric dosage protocols. It must not be used for prescribing or patient treatment.
+
+### M7 results and prescription summary
+
+- `/results` uses a pure results view-model builder over the actual M4 `CalculationResult`, M5 `SafetyEvaluationResult`, M2 patient, M3 medication, M6 formulation, and M6.5 protocol models.
+- The interface separates patient, medication, calculation, clinical safety, and protocol traceability sections. Missing fields display as unavailable; no values are inferred or recalculated in React components.
+- M5 blocking issues, M4 blocking results, unverified medication, inactive protocols, missing source references, and absent calculations produce an explicit blocked state.
+- A prescription-style summary is rendered only when the calculation succeeds, M5 returns `APPROVED_FOR_NEXT_STAGE`, the medication is verified, the protocol is ACTIVE, and traceable protocol sources are present.
+- Browser printing is disabled unless all of those gates pass. The print stylesheet removes application navigation and controls while preserving safety visibility when printing is eventually authorized.
+- The current production route intentionally has no patient, medication, calculation, or protocol result and cannot print. Synthetic complete-result fixtures exist only in automated tests.
 
 ## Safety
 

@@ -2,6 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
+@media print {
+  aside, header, nav, button, .print-hidden { display: none !important; }
+  body { background: white !important; }
+  main { margin: 0 !important; padding: 0 !important; }
+  .print-section { break-inside: avoid; }
+}
+
 @layer base {
   :root {
     --background: 210 40% 98%; --foreground: 215 28% 17%; --card: 0 0% 100%; --card-foreground: 215 28% 17%;
