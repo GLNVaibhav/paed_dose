@@ -41,7 +41,7 @@ tests/            # Reserved for application tests
 
 ## Current module status
 
-Module 4 is complete on the `dev` branch. It preserves M1–M3, adds a pure deterministic calculation engine, and keeps `/calculator` clinically gated because no verified protocols are supplied.
+Module 5 is complete on the `dev` branch. It preserves M1–M4, adds a pure deterministic clinical safety engine, and keeps `/calculator` clinically gated because no verified protocols or production safety rules are supplied.
 
 ### M2 patient management
 
@@ -81,9 +81,9 @@ M2 did not implement medication databases, dosage calculations, prescriptions, o
 
 ## M4 and upcoming modules
 
-Future work may add verified formulation content, safety validation, prescription summaries, and clinical references. These are intentionally not implemented in M4.
+Future work may add verified formulation content, prescription summaries, and clinical references. These are intentionally not implemented in M5.
 
-The next module after M4 is the clinical safety engine. It must be approved separately before implementation.
+The next module after M5 is medication search and selection enhancement. It must be approved separately before implementation.
 
 ### M4 dosage calculation engine
 
@@ -95,6 +95,18 @@ The next module after M4 is the clinical safety engine. It must be approved sepa
 - Synthetic fixtures under `tests/fixtures/` are test-only and never imported by production routes or catalogue data.
 
 The calculation engine is an engineering implementation. No clinically verified dosage protocols are currently supplied. It must not be used for prescribing or patient treatment.
+
+### M5 clinical safety engine
+
+- Pure safety models and evaluation logic live under `src/modules/safety/`.
+- Safety rules support patient eligibility, medication/protocol verification, allergy, contraindication, interaction, age/weight restriction, formulation compatibility, and missing-information categories.
+- Only verified, traceable safety rules are evaluated. Unverified, under-review, and archived rules are recorded in `skippedUnverifiedRuleIds` and cannot influence decisions.
+- Allergy state distinguishes `ALLERGY_PRESENT`, `NO_KNOWN_ALLERGIES_RECORDED`, and `ALLERGY_STATUS_UNKNOWN`. Unknown status is incomplete information, not proof of no allergy. Unverified entries are never represented as confirmed.
+- Empty production registries for safety rules, contraindications, and interactions are intentional. No clinical assertions are inferred from medication names.
+- `evaluateClinicalSafety` is fail-closed: missing patient data, unverified or archived records, incompatible formulations, missing sources, failed calculations, and verified blocking rules prevent progression.
+- Results include a structured audit trail with evaluation id/timestamp, references, evaluated and skipped rules, issues, warnings, and an explanation. `APPROVED_FOR_NEXT_STAGE` means only that configured software checks passed; it is not clinical or prescribing approval.
+
+The clinical safety engine is an engineering framework. It does not constitute a clinically validated prescribing system. Clinical rules require reliable sources and qualified professional review before activation.
 
 ## Safety
 
