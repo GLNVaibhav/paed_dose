@@ -1,4 +1,5 @@
-import { Pill } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-export default function MedicinesPage() { return <Placeholder title="Medicine library coming soon" description="The Indian medicine database will be added only after its formulations, brands, and sources are independently verified." />; }
-function Placeholder({ title, description }: { title: string; description: string }) { return <div className="mx-auto flex min-h-[60vh] max-w-2xl items-center justify-center"><Card className="w-full"><CardContent className="p-8 text-center sm:p-12"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-primary"><Pill className="h-7 w-7" /></span><h1 className="mt-6 text-2xl font-bold tracking-tight text-slate-950">{title}</h1><p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-500">{description}</p><p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Under development · Module 1</p></CardContent></Card></div>; }
+import { MedicationCatalogue } from "@/components/medication/medication-catalogue";
+
+export default function MedicinesPage() {
+  return <MedicationCatalogue />;
+}
