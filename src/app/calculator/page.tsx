@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ArrowLeft, Calculator, ShieldAlert } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-export default function CalculatorPage() { return <PlaceholderPage icon={Calculator} eyebrow="Dose Calculator" title="Calculation workspace coming soon" description="The deterministic calculation engine will be introduced in a future module with independently verified clinical protocols." />; }
-function PlaceholderPage({ icon: Icon, eyebrow, title, description }: { icon: LucideIcon; eyebrow: string; title: string; description: string }) { return <div className="mx-auto flex min-h-[60vh] max-w-2xl items-center justify-center"><Card className="w-full"><CardContent className="p-8 text-center sm:p-12"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-primary"><Icon className="h-7 w-7" /></span><p className="mt-6 text-xs font-bold uppercase tracking-[0.16em] text-primary">{eyebrow}</p><h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">{title}</h1><p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-500">{description}</p><div className="mt-6 flex items-center justify-center gap-2 text-xs text-slate-400"><ShieldAlert className="h-4 w-4" />No clinical recommendations are available here</div><Link href="/" className="mx-auto mt-8 inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft className="h-4 w-4" />Back to dashboard</Link></CardContent></Card></div>; }
+import { PatientForm } from "@/components/patient/patient-form";
+
+export default function CalculatorPage() {
+  return <PatientForm />;
+}
