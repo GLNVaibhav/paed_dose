@@ -76,7 +76,9 @@ export function transition(
       reviewerRole: actor.role,
       reviewTimestamp: timestamp,
       protocolVersion: draft.version,
-      sourceMaterialReviewed: [...draft.sourceIds],
+      // The snapshot pins the evidence for this decision. A return or
+      // rejection does not attest that anyone examined the original document.
+      sourceMaterialReviewed: [],
       decision: command.action,
       comments: command.comments,
       revisionRequests: command.action === "REQUEST_REVISION" ? [command.comments] : [],

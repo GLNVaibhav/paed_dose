@@ -115,7 +115,10 @@ test("pinned content and review survive reopen; stale decisions conflict across 
   assert.equal(review.comments, decision(3).comments);
   assert.equal(review.protocolVersion, submitted.draft.version);
   assert.equal(review.reviewTimestamp, first.at);
-  assert.deepEqual(review.sourceMaterialReviewed, [protocolId]);
+  assert.deepEqual(review.sourceMaterialReviewed, []);
+  assert.deepEqual(history.events[3].draft.sourceIds, [protocolId]);
+  assert.equal(history.events[3].draft.sourceVersion, history.source.publicationVersion);
+  assert.deepEqual(history.events[3].draft.extraction, submitted.draft.extraction);
   assert.deepEqual(history.source, fakeObservation().source);
   assert.deepEqual(history.events[2], submitted);
   assert.equal(history.events[6].draft.lifecycleStatus, "REJECTED");
@@ -159,6 +162,7 @@ test("invalid provenance, incomplete content, forged authority and self-review f
     { activationAuthorized: true },
     { reviewerIdentifier: "someone" },
     { professionalQualification: "typed" },
+    { sourceMaterialReviewed: [protocolId] },
   ])
     assert.throws(() => db.execute(reviewer, { ...decision(4), ...extra }), /Invalid review command/);
   assert.equal(db.history(protocolId).events.length, 4);
