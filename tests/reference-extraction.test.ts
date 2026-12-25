@@ -35,3 +35,25 @@ test("indications, products and missing fields are preserved without inheriting 
   assert.ok(extracts.filter(e => e.medicationId === "iron-preparations").every(e => e.reviewNote?.includes("Partial")));
   assert.ok(extracts.every(e => e.perKgPerDay === null));
 });
+
+test("each observation starts as a separate versioned review draft with a resolvable, unassessed source", async () => {
+  const { sourceDrafts } = await import("../src/data/protocol-templates");
+  const { submitProtocol } = await import("../src/modules/protocol/workflow");
+  const { canSubmitProtocol } = await import("../src/modules/protocol/validation");
+  assert.equal(sourceDrafts.length, extracts.length);
+  for (const draft of sourceDrafts) {
+    const record = extracts.find(r => r.extractId === draft.extraction!.extractId)!;
+    const source = clinicalSources.find(s => s.sourceId === record.extractId)!;
+    assert.equal(source.pageNumber, String(record.page));
+    assert.ok(source.notes?.includes(cardDocument.sha256));
+    assert.equal(source.quality, "NOT_ASSESSED");
+    assert.equal(draft.doseValue, null);
+    assert.equal(draft.frequency, null);
+    assert.equal(draft.medicationId, record.medicationId);
+    assert.equal(draft.lifecycleStatus, "SOURCE_PENDING");
+    const result = submitProtocol(draft, clinicalSources, "test");
+    assert.ok(result.issues.some(i => i.code === "INCOMPLETE_SOURCE"));
+    assert.equal(result.protocol?.lifecycleStatus, "SOURCE_PENDING");
+    assert.ok(canSubmitProtocol({ ...draft, sourceIds: [] }, clinicalSources).issues.some(i => i.code === "EXTRACTION_TRACE_LOST"));
+  }
+});

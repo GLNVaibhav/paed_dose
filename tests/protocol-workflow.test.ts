@@ -48,15 +48,25 @@ test("review requests revision and rejection cannot activate a protocol", () => 
 test("approval requires complete evidence and activation remains fail-closed", () => {
   const submitted = submitProtocol(completeDraft(), [source], "author").protocol!;
   const review: ProtocolReview = { reviewId: "review-2", reviewerIdentifier: "reviewer", reviewerRole: "clinical reviewer", professionalQualification: "supplied in fixture", reviewTimestamp: "2026-01-02T00:00:00.000Z", protocolVersion: submitted.version, sourceMaterialReviewed: [source.sourceId], decision: "APPROVE", comments: "Synthetic approval", revisionRequests: [], approvalEvidence: "Synthetic evidence reference" };
-  const approved = recordReview({ ...submitted, reviewedBy: "reviewer", reviewerRole: "clinical reviewer", reviewerQualification: "supplied in fixture", reviewDate: "2026-01-02", reviewComments: "Synthetic approval", approvalEvidence: "Synthetic evidence reference" }, review, [source]);
-  assert.equal(approved.protocol?.lifecycleStatus, "APPROVED");
-  const blocked = activateProtocol({ draft: approved.protocol!, medication, sources: [source], activationAuthorized: false });
-  assert.equal(blocked.protocol, approved.protocol);
-  assert.ok(blocked.issues.some((issue) => issue.code === "ACTIVATION_AUTHORIZATION_REQUIRED"));
-  assert.equal(toCalculationReadyProtocol(approved.protocol!, [source], medication), null);
-  const ready = toCalculationReadyProtocol(approved.protocol!, [source], medication, true);
-  assert.equal(ready?.verificationStatus, "VERIFIED");
-  assert.equal(ready?.protocolVersion, "1.0.0");
+  for (const changed of [review, { ...review, protocolVersion: "0" }, { ...review, reviewerIdentifier: submitted.submittedBy },
+      { ...review, sourceMaterialReviewed: ["unrelated"] }, { ...review, professionalQualification: "" }, { ...review, approvalEvidence: "" }]) {
+    const attempt = recordReview(submitted, changed, [source]);
+    assert.ok(attempt.issues.length);
+    assert.equal(attempt.protocol?.lifecycleStatus, "UNDER_CLINICAL_REVIEW");
+  }
+  const forged = { ...submitted, lifecycleStatus: "APPROVED" as const, reviews: [review], reviewedBy: "reviewer",
+    approvedBy: "reviewer", reviewDate: review.reviewTimestamp, approvalTimestamp: review.reviewTimestamp,
+    reviewComments: review.comments, approvalEvidence: review.approvalEvidence! };
+  assert.equal(validateProtocolStructure(forged, [source]).status, "STRUCTURALLY_INVALID");
+  for (const activationAuthorized of [false, true]) {
+    const result = activateProtocol({ draft: forged, medication, sources: [source], activationAuthorized });
+    assert.ok(result.issues.some(i => i.code === "ACTIVATION_AUTHORIZATION_REQUIRED"));
+    assert.equal(toCalculationReadyProtocol(forged, [source], medication, activationAuthorized), null);
+  }
+  const mismatch = activateProtocol({ draft: forged, medication: { ...medication, id: "another" }, sources: [source], activationAuthorized: true });
+  assert.ok(mismatch.issues.some(i => i.code === "MEDICATION_EVIDENCE_MISMATCH"));
+  assert.notEqual(validateProtocolStructure({ ...submitted, reviews: [review] }, [source]).status, "CLINICALLY_APPROVED");
+  assert.equal(submitProtocol({ ...submitted, lifecycleStatus: "ARCHIVED" }, [source], "author").protocol?.lifecycleStatus, "ARCHIVED");
 });
 
 test("new versions preserve lineage and archive blocks future use", () => {

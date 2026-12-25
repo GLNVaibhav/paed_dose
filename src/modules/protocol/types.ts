@@ -3,7 +3,7 @@ import type { MedicationRecord, SourceReference } from "@/modules/medication/typ
 
 export type ProtocolLifecycleStatus = "DRAFT" | "SOURCE_PENDING" | "UNDER_CLINICAL_REVIEW" | "REVISION_REQUIRED" | "APPROVED" | "ACTIVE" | "REJECTED" | "ARCHIVED";
 export type ProtocolStructuralStatus = "STRUCTURALLY_VALID" | "STRUCTURALLY_INVALID" | "CLINICALLY_UNREVIEWED" | "CLINICALLY_APPROVED";
-export type ClinicalSourceType = "GOVERNMENT_GUIDELINE" | "PAEDIATRIC_FORMULARY" | "PROFESSIONAL_ASSOCIATION" | "OFFICIAL_PRODUCT_INFORMATION" | "PEER_REVIEWED_PUBLICATION";
+export type ClinicalSourceType = "QUICK_REFERENCE" | "GOVERNMENT_GUIDELINE" | "PAEDIATRIC_FORMULARY" | "PROFESSIONAL_ASSOCIATION" | "OFFICIAL_PRODUCT_INFORMATION" | "PEER_REVIEWED_PUBLICATION";
 export type SourceQuality = "NOT_ASSESSED" | "ACCEPTABLE" | "INSUFFICIENT";
 export type ReviewDecision = "APPROVE" | "REJECT" | "REQUEST_REVISION";
 
@@ -38,6 +38,7 @@ export type ProtocolReview = {
 };
 
 export type ProtocolDraft = {
+  extraction?: { extractId: string; documentSha256: string; status: "SOURCE_EXTRACTED" };
   protocolId: string;
   medicationId: string;
   protocolName: string;
@@ -93,7 +94,8 @@ export type ActiveProtocolGateInput = {
   draft: ProtocolDraft;
   medication: MedicationRecord | null | undefined;
   sources: readonly ClinicalSource[];
-  activationAuthorized: boolean;
+  /** @deprecated Caller flags never grant approval or activation. */
+  activationAuthorized?: boolean;
 };
 
 export type CalculationReadyProtocol = DosageProtocol & { lifecycleStatus: "ACTIVE"; sourceIds: string[] };
