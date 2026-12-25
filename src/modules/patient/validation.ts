@@ -1,3 +1,4 @@
+import Decimal from "decimal.js";
 import type { PatientDraft, Patient, PatientAge, ValidationErrors, Measurement } from "./types";
 
 export const MAX_AGE_YEARS = 18;
@@ -13,6 +14,7 @@ export function istMinute(now = new Date()) {
 
 // Never parse a local date via the host's timezone, or accept normalised dates.
 function calendar(value: string): number | null {
+  if (typeof value !== "string") return null;
   if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return null;
   const time = Date.parse(value + "T00:00:00Z");
   return Number.isFinite(time) && new Date(time).toISOString().startsWith(value) ? time : null;
@@ -47,20 +49,20 @@ export function formatAge(age: PatientAge): string {
 }
 
 function positiveDecimal(text: string) {
-  return /^(?:\d+\.?\d*|\.\d+)$/.test(text) && Number.isFinite(Number(text)) && Number(text) > 0;
+  return typeof text === "string" && /^(?:\d+\.?\d*|\.\d+)$/.test(text) && Number.isFinite(Number(text)) && Number(text) > 0 && new Decimal(text).eq(Number(text));
 }
 
 export function validatePatientDraft(draft: PatientDraft, now = new Date()): { errors: ValidationErrors; patient?: Patient } {
   const errors: ValidationErrors = {};
   const { dateOfBirth, encounterAt, measuredAt } = draft;
-  const day = encounterAt?.slice(0, 10);
+  const day = typeof encounterAt === "string" ? encounterAt.slice(0, 10) : "";
   const age = calculateAgeFromDob(dateOfBirth, day);
   if (!validMinute(encounterAt) || encounterAt > istMinute(now)) errors.encounterAt = "Enter a valid encounter time, not in the future.";
   if (!age) errors.dateOfBirth = "Enter a valid DOB on or before the encounter.";
   else if (age.years > MAX_AGE_YEARS || (age.years === MAX_AGE_YEARS && (age.months || age.days))) {
     errors.dateOfBirth = "Encounter is beyond the 18th birthday. Manual review required.";
   }
-  if (!draft.measured) errors.measured = "Confirm measured weight. Estimates cannot be used.";
+  if (draft.measured !== true) errors.measured = "Confirm measured weight. Estimates cannot be used.";
   if (!positiveDecimal(draft.weightKg) || Number(draft.weightKg) > MAX_WEIGHT_KG) {
     errors.weightKg = "Enter measured kilograms greater than zero and no more than " + MAX_WEIGHT_KG + ".";
   }
@@ -72,7 +74,7 @@ export function validatePatientDraft(draft: PatientDraft, now = new Date()): { e
   if (draft.heightCm && (!positiveDecimal(draft.heightCm) || Number(draft.heightCm) > MAX_HEIGHT_CM)) {
     errors.heightCm = "Enter a positive height up to " + MAX_HEIGHT_CM + " cm.";
   }
-  if (draft.reference.length > 80) errors.reference = "Use at most 80 characters.";
+  if (typeof draft.reference !== "string" || draft.reference.length > 80) errors.reference = "Use at most 80 characters.";
   if (Object.keys(errors).length || !age) return { errors };
   return { errors, patient: {
     reference: draft.reference.trim() || undefined, age, dateOfBirth, encounterAt, measuredAt,
@@ -83,7 +85,8 @@ export function validatePatientDraft(draft: PatientDraft, now = new Date()): { e
 
 // Recheck at each engine boundary, not just in the form.
 export function eligibleMeasurement(input: Partial<Measurement> | null | undefined, weight: number | null | undefined, age: PatientAge | null | undefined) {
-  if (!input?.dateOfBirth || !input.measuredAt || !input.encounterAt || !age || !weight || weight > MANUAL_REVIEW_WEIGHT_KG) return false;
+  if (typeof input?.dateOfBirth !== "string" || typeof input.measuredAt !== "string" || typeof input.encounterAt !== "string") return false;
+  if (!age || !weight || !Number.isFinite(weight) || weight > MANUAL_REVIEW_WEIGHT_KG) return false;
   const { patient } = validatePatientDraft({
     dateOfBirth: input.dateOfBirth, measuredAt: input.measuredAt, encounterAt: input.encounterAt,
     reference: "", heightCm: "", weightKg: String(weight), measured: input.weightSource === "MEASURED",

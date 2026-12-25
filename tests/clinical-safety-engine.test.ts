@@ -120,3 +120,12 @@ it("cannot reuse a calculation for another encounter or strength", () => {
   assert.equal(changedForm.overallStatus, "BLOCKED");
   assert.equal(evaluateClinicalSafety(baseInput({ calculationResult: null })).overallStatus, "BLOCKED");
 });
+
+it("contradictory allergy entries cannot pass as a negative history", () => {
+  const result = evaluateClinicalSafety(baseInput({ allergyInformation: {
+    status: "NO_KNOWN_ALLERGIES_RECORDED",
+    entries: [{ allergyId: "synthetic", substanceName: "Synthetic", severity: "UNKNOWN", verificationStatus: "VERIFIED", recordedAt: "2026-01-01" }],
+  } }));
+  assert.equal(result.overallStatus, "BLOCKED");
+  assert.ok(result.blockingIssues.some(reason => reason.code === "CONFLICTING_ALLERGY_HISTORY"));
+});

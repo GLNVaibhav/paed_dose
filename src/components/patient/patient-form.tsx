@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,15 +9,18 @@ import { calculateAgeFromDob, formatAge, istMinute, validatePatientDraft, MANUAL
 import { PatientSummary } from "./patient-summary";
 
 const blank = (): PatientDraft => ({
-  dateOfBirth: "", encounterAt: istMinute(), weightKg: "", measuredAt: "", measured: false, reference: "", heightCm: "",
+  dateOfBirth: "", encounterAt: "", weightKg: "", measuredAt: "", measured: false, reference: "", heightCm: "",
 });
 
 export function PatientForm({ patient, onPatientChange }: { patient: Patient | null; onPatientChange: (patient: Patient | null) => void }) {
   const [draft, setDraft] = useState(blank);
+  useEffect(() => {
+    setDraft(current => current.encounterAt ? current : { ...current, encounterAt: istMinute() });
+  }, []);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const age = calculateAgeFromDob(draft.dateOfBirth, draft.encounterAt.slice(0, 10));
   if (patient) return <PatientSummary patient={patient} edit={() => onPatientChange(null)} clear={() => {
-    setDraft(blank()); setErrors({}); onPatientChange(null);
+    setDraft({ ...blank(), encounterAt: istMinute() }); setErrors({}); onPatientChange(null);
   }} />;
 
   function update(patch: Partial<PatientDraft>) {
@@ -29,7 +32,7 @@ export function PatientForm({ patient, onPatientChange }: { patient: Patient | n
       <span>{label}</span>
       <Input type={type} value={draft[key]} inputMode={key === "weightKg" || key === "heightCm" ? "decimal" : undefined}
         aria-invalid={!!errors[key]} onChange={e => update({ [key]: e.target.value,
-          ...(["weightKg", "measuredAt"].includes(key) ? { measured: false } : {}) })} />
+          ...(["weightKg", "measuredAt", "dateOfBirth", "encounterAt"].includes(key) ? { measured: false } : {}) })} />
       {errors[key] && <span className="block text-sm text-red-700">{errors[key]}</span>}
     </label>;
   }
@@ -60,7 +63,7 @@ export function PatientForm({ patient, onPatientChange }: { patient: Patient | n
           {field("heightCm", "Height in cm (optional)")}
         </div>
         <Button type="submit">Confirm patient</Button>
-        <Button type="button" variant="ghost" onClick={() => { setDraft(blank()); setErrors({}); }}>Clear</Button>
+        <Button type="button" variant="ghost" onClick={() => { setDraft({ ...blank(), encounterAt: istMinute() }); setErrors({}); }}>Clear</Button>
       </form>
     </CardContent>
   </Card>;

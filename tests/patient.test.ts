@@ -39,3 +39,13 @@ test("only measured kilograms with a matching DOB-derived age pass", () => {
   assert.ok(!eligibleMeasurement(patient, patient.weightKg, { ...patient.age, days: 0 }));
   assert.ok(!eligibleMeasurement(patient, 101, patient.age));
 });
+
+test("calendar boundaries, manual review limits and precision do not silently change inputs", () => {
+  assert.equal(age("2020-04-31", "2026-01-01"), null);
+  assert.equal(age("2025-12-30", "2025-12-29"), null);
+  assert.deepEqual(age("2024-01-31", "2024-02-29"), { years: 0, months: 1, days: 0 });
+  assert.equal(validatePatientDraft({ ...draft, weightKg: "2.00000000000000001" }, now).patient, undefined);
+  const older = validatePatientDraft({ ...draft, dateOfBirth: "2008-01-01" }, now);
+  assert.equal(older.patient?.age.years, 18);
+  assert.ok(validatePatientDraft({ ...draft, measuredAt: "2026-02-30T08:00" }, now).errors.measuredAt);
+});

@@ -81,7 +81,7 @@ export function calculateDose(request: CalculationRequest): CalculationResult {
 
 function validateMaximums(protocol: DosageProtocol, rawPerDose: Decimal, rawDailyDose: Decimal, roundedPerDose: number, roundedDailyDose: number): BlockingReason[] {
   const reasons: BlockingReason[] = [];
-  if (protocol.maximumSingleDose && rawPerDose.gt(protocol.maximumSingleDose.value)) reasons.push({ code: "MAX_SINGLE_DOSE_EXCEEDED", message: "Calculated single amount exceeds the reviewed maximum." });
+  if (protocol.maximumSingleDose && (protocol.doseBasis === "MG_PER_KG_PER_DAY" ? rawDailyDose.gt(new Amount(protocol.maximumSingleDose.value).times(protocol.frequency.dosesPerDay)) : rawPerDose.gt(protocol.maximumSingleDose.value))) reasons.push({ code: "MAX_SINGLE_DOSE_EXCEEDED", message: "Calculated single amount exceeds the reviewed maximum." });
   if (protocol.maximumDailyDose && rawDailyDose.gt(protocol.maximumDailyDose.value)) reasons.push({ code: "MAX_DAILY_DOSE_EXCEEDED", message: "Calculated daily amount exceeds the reviewed maximum." });
   if (protocol.maximumSingleDose && roundedPerDose > protocol.maximumSingleDose.value && rawPerDose.lte(protocol.maximumSingleDose.value)) reasons.push({ code: "ROUNDING_EXCEEDS_MAXIMUM", message: "Output rounding would exceed the configured maximum single dose; the result is blocked." });
   if (protocol.maximumDailyDose && roundedDailyDose > protocol.maximumDailyDose.value && rawDailyDose.lte(protocol.maximumDailyDose.value)) reasons.push({ code: "ROUNDING_EXCEEDS_MAXIMUM", message: "Output rounding would exceed the configured maximum daily dose; the result is blocked." });

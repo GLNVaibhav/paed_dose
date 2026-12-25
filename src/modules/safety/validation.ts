@@ -26,7 +26,9 @@ export function validateMedicationSafety(medication: MedicationRecord | null | u
   if (medication.verificationStatus === "ARCHIVED") issues.push({ code: "ARCHIVED_MEDICATION", severity: "BLOCKING", message: "Archived medication records cannot proceed." });
   else if (medication.verificationStatus !== "VERIFIED") issues.push({ code: "UNVERIFIED_MEDICATION", severity: "BLOCKING", message: "Medication is not clinically verified and cannot proceed." });
   if (!formulation) issues.push({ code: "MISSING_FORMULATION", severity: "BLOCKING", message: "A selected formulation is required." });
-  if (protocol && formulation) {
+  if (protocol && formulation && (!Array.isArray(protocol.supportedFormulations) || !Array.isArray(protocol.permittedRoutes)))
+    issues.push({ code: "INCOMPLETE_FORMULATION_METADATA", severity: "BLOCKING", message: "Protocol formulation metadata is incomplete." });
+  else if (protocol && formulation) {
     const supported = protocol.supportedFormulations.some((entry) => entry.formulationId === formulation.formulationId && entry.dosageForm === formulation.dosageForm && entry.administrationRoute === formulation.administrationRoute);
     if (!supported) issues.push({ code: "INCOMPATIBLE_FORMULATION", severity: "BLOCKING", message: "Selected formulation and route are not supported by the protocol." });
     if (!protocol.permittedRoutes.includes(formulation.administrationRoute)) issues.push({ code: "INCOMPATIBLE_ROUTE", severity: "BLOCKING", message: "Selected administration route is not permitted by the protocol." });
@@ -39,14 +41,17 @@ export function validateProtocolSafety(protocol: DosageProtocol | null | undefin
   if (!protocol) return [{ code: "MISSING_PROTOCOL", severity: "BLOCKING", message: "A dosage protocol is required." }];
   if (protocol.verificationStatus === "ARCHIVED") issues.push({ code: "ARCHIVED_PROTOCOL", severity: "BLOCKING", message: "Archived dosage protocols cannot proceed." });
   else if (protocol.verificationStatus !== "VERIFIED") issues.push({ code: "UNVERIFIED_PROTOCOL", severity: "BLOCKING", message: "Dosage protocol is not clinically verified and cannot proceed." });
-  if (!protocol.protocolId.trim() || !protocol.protocolVersion.trim()) issues.push({ code: "UNIDENTIFIABLE_PROTOCOL", severity: "BLOCKING", message: "Protocol id and version are required for traceability." });
-  if (protocol.sourceReferences.length === 0) issues.push({ code: "MISSING_PROTOCOL_SOURCES", severity: "BLOCKING", message: "Protocol source references are required." });
+  if (!protocol.protocolId?.trim() || !protocol.protocolVersion?.trim()) issues.push({ code: "UNIDENTIFIABLE_PROTOCOL", severity: "BLOCKING", message: "Protocol id and version are required for traceability." });
+  if (!protocol.sourceReferences?.length) issues.push({ code: "MISSING_PROTOCOL_SOURCES", severity: "BLOCKING", message: "Protocol source references are required." });
   if (!protocol.lastReviewedAt) issues.push({ code: "MISSING_PROTOCOL_REVIEW_DATE", severity: "BLOCKING", message: "Protocol review date is required." });
   if (medication && protocol.medicationId !== medication.id) issues.push({ code: "PROTOCOL_MEDICATION_MISMATCH", severity: "BLOCKING", message: "Protocol does not identify the selected medication." });
   return issues;
 }
 
 export function validateAllergyInformation(allergyInformation: AllergyInformation | null | undefined, policy: ClinicalSafetyInput["policy"]): SafetyIssue[] {
+  if (allergyInformation && (!Array.isArray(allergyInformation.entries) ||
+      !["ALLERGY_PRESENT", "NO_KNOWN_ALLERGIES_RECORDED", "ALLERGY_STATUS_UNKNOWN"].includes(allergyInformation.status)))
+    return [{ code: "INVALID_ALLERGY_HISTORY", severity: "BLOCKING", message: "Resolve inconsistent or missing allergy data." }];
   if (!allergyInformation || allergyInformation.status === "ALLERGY_STATUS_UNKNOWN") return [{ code: "ALLERGY_STATUS_UNKNOWN", severity: policy?.unknownAllergyStatus === "BLOCK" ? "BLOCKING" : "WARNING", message: "Allergy status is unknown; it must not be interpreted as no known allergies." }];
   if (allergyInformation.status === "NO_KNOWN_ALLERGIES_RECORDED") return [{ code: "NO_KNOWN_ALLERGIES_RECORDED", severity: "INFORMATION", message: "No known allergies have been recorded; this does not prove absence of allergy." }];
   const issues: SafetyIssue[] = [{ code: "ALLERGY_PRESENT", severity: "WARNING", message: "An allergy is recorded; no medication-allergy match is inferred without a verified rule." }];

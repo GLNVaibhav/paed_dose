@@ -55,3 +55,31 @@ test("audit inputs survive edits and denied attempts, and IDs do not encode weig
   assert.notEqual(result.calculationId, calculateDose(attempt).calculationId);
   assert.equal(calculateDose({ ...request, patientWeightKg: null }).inputs?.patientWeightKg, null);
 });
+
+test("inexact liquid volume, repeating NONE split and rounded-to-zero doses cannot leak through", () => {
+  const product = { ...request.formulation, concentrationMgPerMl: 3 };
+  const result = calculateDose({ ...request, formulation: product,
+    protocol: { ...request.protocol, supportedFormulations: [product] }, conversion: { type: "LIQUID_VOLUME" } });
+  assert.equal(result.validationStatus, "BLOCKED");
+  assert.equal(result.liquidVolumeMl, undefined);
+  const split = calculateDose({ ...request, protocol: { ...syntheticDailyProtocol,
+    frequency: { dosesPerDay: 3, label: "test" }, roundingPolicy: { mode: "NONE", description: "test" } } });
+  assert.equal(split.validationStatus, "BLOCKED");
+});
+
+test("unknown fields cannot substitute default strengths or collapse routes", () => {
+  for (const formulation of [{ ...request.formulation, tabletStrengthMg: 20 }, { ...request.formulation, administrationRoute: "" }]) {
+    assert.notEqual(calculateDose({ ...request, formulation }).validationStatus, "SUCCESS");
+  }
+  const protocol = { ...request.protocol, supportedFormulations: [request.formulation, { ...request.formulation, concentrationMgPerMl: 20 }] };
+  assert.notEqual(calculateDose({ ...request, protocol }).validationStatus, "SUCCESS");
+});
+
+test("incomplete limits, untraceable verification, non-active reviews and impossible chronology are blocked", () => {
+  for (const protocol of [{ ...request.protocol, maximumDailyDose: null }, { ...request.protocol, maximumSingleDose: null },
+    { ...request.protocol, lifecycleStatus: "APPROVED" }, { ...request.protocol, sourceReferences: [{ id: "", sourceName: "unknown" }] }]) {
+    assert.notEqual(calculateDose({ ...request, protocol }).validationStatus, "SUCCESS");
+  }
+  assert.notEqual(calculateDose({ ...request, medication: { ...request.medication, sourceReferenceIds: [] } }).validationStatus, "SUCCESS");
+  assert.notEqual(calculateDose({ ...request, calculationTimestamp: "2025-12-31T23:59:00.000Z" }).validationStatus, "SUCCESS");
+});
