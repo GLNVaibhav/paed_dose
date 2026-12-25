@@ -3,6 +3,7 @@ import type { Medication, MedicationRecord, Formulation } from "@/modules/medica
 import type { ProtocolDraft, ClinicalSource } from "@/modules/protocol/types";
 import type { SafetyEvaluationResult } from "@/modules/safety/types";
 import { formatAge } from "../patient/validation";
+import { currentReleaseExpiry } from "../protocol/authority";
 import { checkedEncounter } from "../workflow/encounter";
 import type {
   ResultInput,
@@ -15,6 +16,7 @@ export function buildResultsViewModel(input: ResultInput): ResultsViewModel {
   const calculation = input.calculationResult;
   const safety = input.safetyEvaluation;
   const protocol = input.protocol;
+  const current = currentReleaseExpiry(protocol) !== null;
   const medication = input.medication;
   const protocolSources = input.protocolSources ?? [];
   const safetyStatus = toSafetyStatus(safety);
@@ -25,7 +27,9 @@ export function buildResultsViewModel(input: ResultInput): ResultsViewModel {
         ? calculation.blockingReasons.map((reason) => "Calculation blocked: " + reason.code)
         : []),
     ...(safety?.blockingIssues.map((issue) => issue.message) ?? []),
-    ...(!protocol || !isActiveProtocol(protocol) ? ["An ACTIVE approved protocol is required."] : []),
+    ...(!protocol || !current || !isActiveProtocol(protocol)
+      ? ["An ACTIVE approved protocol is required."]
+      : []),
     ...(!medication || medication.verificationStatus !== "VERIFIED"
       ? ["A VERIFIED medication record is required."]
       : []),
@@ -46,6 +50,7 @@ export function buildResultsViewModel(input: ResultInput): ResultsViewModel {
       safety.overallStatus === "APPROVED_FOR_NEXT_STAGE" &&
       medication?.verificationStatus === "VERIFIED" &&
       protocol &&
+      current &&
       isActiveProtocol(protocol) &&
       sourceNames.length > 0 &&
       safety.blockingIssues.length === 0,
@@ -104,13 +109,16 @@ export function buildResultsViewModel(input: ResultInput): ResultsViewModel {
     protocol: {
       id: protocolId(protocol),
       version: protocolVersion(protocol),
-      status: protocolStatus(protocol),
+      status: !current && protocolStatus(protocol) === "ACTIVE" ? "UNAVAILABLE" : protocolStatus(protocol),
       indication: protocolIndication(protocol),
       sourceNames,
       approvalEvidence:
-        protocol && "approvalEvidence" in protocol ? protocol.approvalEvidence || undefined : undefined,
-      reviewer: protocol && "reviewedBy" in protocol ? protocol.reviewedBy || undefined : undefined,
-      activationInformation: isActiveProtocol(protocol) ? "ACTIVE protocol" : "Not active",
+        current && protocol && "approvalEvidence" in protocol
+          ? protocol.approvalEvidence || undefined
+          : undefined,
+      reviewer:
+        current && protocol && "reviewedBy" in protocol ? protocol.reviewedBy || undefined : undefined,
+      activationInformation: current && isActiveProtocol(protocol) ? "ACTIVE protocol" : "Not active",
     },
     blockingReasons,
     canPrint,
@@ -123,7 +131,8 @@ export function canPrintResults(input: ResultInput): boolean {
 
 function toSafetyStatus(safety: SafetyEvaluationResult | null): ResultSafetyDisplayStatus {
   if (!safety) return "NOT_EVALUATED";
-  if (safety.overallStatus === "BLOCKED" || safety.overallStatus === "INCOMPLETE_INFORMATION") return "BLOCKED";
+  if (safety.overallStatus === "BLOCKED" || safety.overallStatus === "INCOMPLETE_INFORMATION")
+    return "BLOCKED";
   if (safety.overallStatus === "WARNING") return "WARNING";
   return "PASSED";
 }

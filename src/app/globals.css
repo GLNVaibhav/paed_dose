@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 @media print {
+  [data-result-gate]:not([data-print-current]) { display: none !important; }
   aside, header, nav, button, .print-hidden { display: none !important; }
   body { background: white !important; }
   main { margin: 0 !important; padding: 0 !important; }

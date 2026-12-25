@@ -100,7 +100,15 @@ export function availableChoices(patient: Patient) {
 // saved JSON, browser state, or a caller-supplied ACTIVE flag.
 const checked = new WeakMap<ResultInput, string>();
 export function checkedEncounter(input: ResultInput) {
-  return checked.has(input) && checked.get(input) === JSON.stringify(input);
+  if (!checked.has(input) || checked.get(input) !== JSON.stringify(input) || !input.patient) return false;
+  // The same in-memory result is not a perpetual permission. Re-resolve
+  // selection, including release validity, without rerunning arithmetic.
+  return availableChoices(input.patient).some(
+    (choice) =>
+      JSON.stringify(choice.protocol) === JSON.stringify(input.protocol) &&
+      JSON.stringify(choice.formulation) === JSON.stringify(input.formulation) &&
+      JSON.stringify(choice.medication) === JSON.stringify(input.medication),
+  );
 }
 
 export function evaluateEncounter(

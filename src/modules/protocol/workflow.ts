@@ -1,4 +1,4 @@
-import { qualifiedReview, approvedVersion } from "./authority";
+import { qualifiedReview, releasedVersion } from "./authority";
 import type { MedicationRecord } from "@/modules/medication/types";
 import type {
   ActiveProtocolGateInput,
@@ -212,11 +212,12 @@ export function activateProtocol(input: ActiveProtocolGateInput): ProtocolWorkfl
   if (
     validation.status !== "CLINICALLY_APPROVED" ||
     !medication ||
-    !approvedVersion(draft, sources, medication)?.released
+    !releasedVersion(draft, sources, medication)
   )
     issues.push({
       code: "ACTIVATION_AUTHORIZATION_REQUIRED",
-      message: "Secure qualified clinical authorization is not available in this local development interface.",
+      message:
+        "Secure qualified clinical authorization is not available in this local development interface.",
     });
   if (issues.length)
     return issueResult(
@@ -283,7 +284,7 @@ export function toCalculationReadyProtocol(
   )
     return null;
   // Return only the independently released snapshot, never a caller-converted draft.
-  const ready = approvedVersion(draft, sources, medication)?.released;
+  const ready = releasedVersion(draft, sources, medication);
   return ready &&
     ready.lifecycleStatus === "ACTIVE" &&
     ready.verificationStatus === "VERIFIED" &&

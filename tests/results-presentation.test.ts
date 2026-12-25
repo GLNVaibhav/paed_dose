@@ -174,3 +174,23 @@ test("unverified medication and inactive protocol remain unavailable", () => {
   assert.ok(model.blockingReasons.some((reason) => reason.includes("VERIFIED medication")));
   assert.ok(model.blockingReasons.some((reason) => reason.includes("ACTIVE approved protocol")));
 });
+
+test("caller lifecycle claims cannot revalidate an expired or withdrawn result for display or print", () => {
+  for (const overrides of [
+    { expiresAt: Date.now() - 1 },
+    { withdrawnAt: Date.now() },
+    { revokedAt: Date.now() },
+    { expiresAt: Date.now() + 60000, withdrawnAt: null, revokedAt: null, activationAuthorized: true },
+  ]) {
+    const input = { ...activeInput, protocol: { ...activeProtocol, ...overrides } };
+    const model = buildResultsViewModel(input);
+    assert.equal(model.protocol.activationInformation, "Not active");
+    assert.notEqual(model.protocol.status, "ACTIVE");
+    assert.equal(model.calculation.dose, undefined);
+    assert.equal(model.calculation.dailyDose, undefined);
+    assert.equal(model.calculation.administrationQuantity, undefined);
+    assert.equal(model.calculation.frequency, undefined);
+    assert.equal(model.canPrint, false);
+    assert.equal(canPrintResults(input), false);
+  }
+});
