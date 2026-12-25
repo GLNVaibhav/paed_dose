@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -48,6 +48,16 @@ export function ProtocolManagement() {
     message: string;
     issues: string[];
   } | null>(null);
+  useEffect(() => {
+    // A link may identify a local draft, not supply any fields or authority.
+    function openDraft() {
+      const id = window.location.hash.slice(1);
+      if (sourceDrafts.some(item => item.protocolId === id)) setSelectedId(id);
+    }
+    openDraft();
+    window.addEventListener("hashchange", openDraft);
+    return () => window.removeEventListener("hashchange", openDraft);
+  }, []);
   const selected = protocols.find((protocol) => protocol.protocolId === selectedId) ?? protocols[0];
   const validation = selected ? validateProtocolStructure(selected, clinicalSources) : null;
   const counts = useMemo(
@@ -233,10 +243,11 @@ function Registry({
         <CardTitle>Protocol registry</CardTitle>
         <p className="text-sm text-slate-500">Local draft records</p>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="max-h-[50vh] space-y-2 overflow-y-auto lg:max-h-[72vh]">
         {protocols.map((protocol) => (
           <button
             key={protocol.protocolId}
+            aria-pressed={selectedId === protocol.protocolId}
             type="button"
             onClick={() => onSelect(protocol.protocolId)}
             className={`w-full rounded-md border p-3 text-left ${protocol.protocolId === selectedId ? "border-blue-200 bg-blue-50" : "border-slate-100 hover:bg-slate-50"}`}
@@ -454,7 +465,7 @@ function VersionPanel({ protocol }: { protocol: ProtocolDraft }) {
         {protocol.extraction && (
           <a
             className="block break-all text-sm text-primary underline"
-            href={"/references#" + protocol.medicationId}
+            href={"/references#" + protocol.extraction.extractId}
           >
             Source extracted · {protocol.extraction.extractId}
           </a>

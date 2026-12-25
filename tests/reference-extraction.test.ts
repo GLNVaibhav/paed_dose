@@ -57,3 +57,14 @@ test("each observation starts as a separate versioned review draft with a resolv
     assert.ok(canSubmitProtocol({ ...draft, sourceIds: [] }, clinicalSources).issues.some(i => i.code === "EXTRACTION_TRACE_LOST"));
   }
 });
+
+test("the production registry has no trusted clinical releases from this card", async () => {
+  const { releasedProtocols } = await import("../src/modules/protocol/authority");
+  assert.deepEqual(releasedProtocols(), []);
+  assert.equal(extracts.length, 38);
+  assert.equal(extracts.filter(e => e.page === 1).length, 22);
+  for (const entry of extracts) {
+    assert.ok(entry.extractId.startsWith(cardDocument.id + ":" + entry.page + ":" + entry.medicationId + ":"));
+    assert.ok(Number.isSafeInteger(entry.caseNumber) && entry.caseNumber > 0);
+  }
+});

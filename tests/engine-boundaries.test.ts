@@ -83,3 +83,15 @@ test("incomplete limits, untraceable verification, non-active reviews and imposs
   assert.notEqual(calculateDose({ ...request, medication: { ...request.medication, sourceReferenceIds: [] } }).validationStatus, "SUCCESS");
   assert.notEqual(calculateDose({ ...request, calculationTimestamp: "2025-12-31T23:59:00.000Z" }).validationStatus, "SUCCESS");
 });
+
+test("bad patient confirmation, unknown conversion, future calculation timestamp and missing product metadata are not repaired", () => {
+  for (const patch of [
+    { measurement: { ...measured, weightSource: "ESTIMATED" } },
+    { conversion: { type: "UNKNOWN" } },
+    { calculationTimestamp: "2099-01-01T00:00:00Z" },
+    { protocol: { ...request.protocol, frequency: { dosesPerDay: 2, label: "" } } },
+    { protocol: { ...request.protocol, sourceReferences: undefined } },
+  ]) {
+    assert.notEqual(calculateDose({ ...request, ...patch } as typeof request).validationStatus, "SUCCESS");
+  }
+});

@@ -41,11 +41,12 @@ export default function ReferencesPage() {
                 </span>
               </summary>
               {entries.map((entry) => (
-                <article key={entry.extractId} className="mt-4 rounded-lg border p-4 text-sm">
+                <article key={entry.extractId} id={entry.extractId} className="mt-4 scroll-mt-24 rounded-lg border p-4 text-sm">
                   <h2 className="font-bold">
                     {entry.genericName} · {entry.row} · p. {entry.page}, Case {entry.caseNumber}
                   </h2>
                   <p className="mb-3 break-all text-xs text-slate-500">{entry.extractId} · Source extracted</p>
+                  <Link className="mb-3 inline-block text-sm font-semibold text-primary underline" href={"/protocols#" + entry.extractId}>Inspect linked draft</Link>
                   <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {clinicalFields.map(
                       (field) =>
