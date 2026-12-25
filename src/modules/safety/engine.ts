@@ -19,6 +19,19 @@ export function evaluateClinicalSafety(input: ClinicalSafetyInput): SafetyEvalua
   addIssues(validateAllergyInformation(input.allergyInformation, policy));
   addIssues(validateCalculationSafety(input.calculationResult));
 
+  const calc = input.calculationResult;
+  const original = calc?.inputs;
+  const patient = input.patient;
+  if (calc && (!original || calc.patientReference !== patient.reference ||
+      calc.inputWeightKg !== patient.weightKg || calc.medicationReference !== input.medication?.id ||
+      calc.protocolReference !== input.protocol?.protocolId || calc.protocolVersion !== input.protocol?.protocolVersion ||
+      original.measurement?.dateOfBirth !== patient.dateOfBirth || original.measurement?.measuredAt !== patient.measuredAt ||
+      original.measurement?.encounterAt !== patient.encounterAt ||
+      JSON.stringify(original.formulation) !== JSON.stringify(input.formulation) ||
+      JSON.stringify(original.protocol) !== JSON.stringify(input.protocol))) {
+    blockingIssues.push({ code: "CALCULATION_CONTEXT_MISMATCH", severity: "BLOCKING", message: "Recalculate after changing patient, formulation or protocol." });
+  }
+
   const evaluatedRuleIds: string[] = [];
   const skippedUnverifiedRuleIds: string[] = [];
   (input.safetyRules ?? []).forEach((rule) => {
@@ -40,6 +53,7 @@ export function evaluateClinicalSafety(input: ClinicalSafetyInput): SafetyEvalua
   const hasUnknownAllergy = warnings.some((issue) => issue.code === "ALLERGY_STATUS_UNKNOWN") || informationalMessages.some((issue) => issue.code === "ALLERGY_STATUS_UNKNOWN");
   const overallStatus = blockingIssues.length ? "BLOCKED" : (hasUnknownAllergy ? "INCOMPLETE_INFORMATION" : (warnings.length ? "WARNING" : "APPROVED_FOR_NEXT_STAGE"));
   return {
+    calculationId: calc?.calculationId,
     evaluationId: input.evaluationId ?? `safety-${input.medication?.id ?? "missing"}-${input.protocol?.protocolId ?? "missing"}`,
     evaluationTimestamp: input.evaluationTimestamp ?? new Date().toISOString(),
     overallStatus,

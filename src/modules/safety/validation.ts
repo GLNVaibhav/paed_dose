@@ -1,3 +1,4 @@
+import { eligibleMeasurement } from "../patient/validation";
 import type { CalculationFormulation, DosageProtocol } from "@/modules/calculator/types";
 import type { MedicationRecord } from "@/modules/medication/types";
 import type { AllergyInformation, ClinicalSafetyInput, PatientSafetyInput, SafetyIssue, SafetyRule } from "@/modules/safety/types";
@@ -8,11 +9,14 @@ export function validatePatientSafetyInput(patient: PatientSafetyInput, protocol
   else if (!Number.isFinite(patient.weightKg) || patient.weightKg <= 0) issues.push({ code: "INVALID_PATIENT_WEIGHT", severity: "BLOCKING", message: "Patient weight must be a positive finite value in kilograms." });
   if (!patient.age) issues.push({ code: "MISSING_PATIENT_AGE", severity: "BLOCKING", message: "Patient age is required; no default or estimate is substituted." });
   else if (patient.age.years === null || patient.age.months === null || !Number.isInteger(patient.age.years) || !Number.isInteger(patient.age.months) || patient.age.years < 0 || patient.age.months < 0 || patient.age.months > 11) issues.push({ code: "INVALID_PATIENT_AGE", severity: "BLOCKING", message: "Patient age must contain non-negative whole years and 0–11 whole months." });
-  if (protocol && patient.age && patient.age.years !== null && patient.age.months !== null && Number.isInteger(patient.age.years) && Number.isInteger(patient.age.months)) {
+  if (!eligibleMeasurement(patient, patient.weightKg, patient.age)) {
+    issues.push({ code: "PATIENT_EVIDENCE_REQUIRED", severity: "BLOCKING", message: "Recheck measured weight, DOB, derived age and encounter times." });
+  }
+  if (protocol?.permittedAgeRange && patient.age && patient.age.years !== null && patient.age.months !== null && Number.isInteger(patient.age.years) && Number.isInteger(patient.age.months)) {
     const ageMonths = patient.age.years * 12 + patient.age.months;
     if (ageMonths < protocol.permittedAgeRange.minimumMonths || ageMonths > protocol.permittedAgeRange.maximumMonths) issues.push({ code: "PATIENT_AGE_OUT_OF_RANGE", severity: "BLOCKING", message: "Patient age is outside the verified protocol’s permitted range." });
   }
-  if (protocol && typeof patient.weightKg === "number" && Number.isFinite(patient.weightKg) && (patient.weightKg < protocol.permittedWeightRange.minimumKg || patient.weightKg > protocol.permittedWeightRange.maximumKg)) issues.push({ code: "PATIENT_WEIGHT_OUT_OF_RANGE", severity: "BLOCKING", message: "Patient weight is outside the verified protocol’s permitted range." });
+  if (protocol?.permittedWeightRange && typeof patient.weightKg === "number" && Number.isFinite(patient.weightKg) && (patient.weightKg < protocol.permittedWeightRange.minimumKg || patient.weightKg > protocol.permittedWeightRange.maximumKg)) issues.push({ code: "PATIENT_WEIGHT_OUT_OF_RANGE", severity: "BLOCKING", message: "Patient weight is outside the verified protocol’s permitted range." });
   return issues;
 }
 
@@ -51,7 +55,7 @@ export function validateAllergyInformation(allergyInformation: AllergyInformatio
 }
 
 export function validateCalculationSafety(calculationResult: ClinicalSafetyInput["calculationResult"]): SafetyIssue[] {
-  if (!calculationResult) return [];
+  if (!calculationResult) return [{ code: "MISSING_CALCULATION", severity: "BLOCKING", message: "Safety requires a calculation to evaluate." }];
   if (calculationResult.validationStatus !== "SUCCESS") return [{ code: "CALCULATION_NOT_SUCCESSFUL", severity: "BLOCKING", message: "The calculation result did not pass its own validation and cannot proceed through safety evaluation." }];
   return [{ code: "CALCULATION_REVIEW_REQUIRED", severity: "INFORMATION", message: "A successful calculation is not clinical approval; safety evaluation remains required." }];
 }

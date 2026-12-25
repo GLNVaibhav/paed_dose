@@ -1,3 +1,4 @@
+import { eligibleMeasurement } from "../patient/validation";
 import type { CalculationErrorCode, CalculationFormulation, CalculationRequest, DosageProtocol, BlockingReason } from "@/modules/calculator/types";
 
 export type ValidationResult = { valid: true; blockingReasons: [] } | { valid: false; blockingReasons: BlockingReason[] };
@@ -11,35 +12,70 @@ export function validateCalculationRequest(request: CalculationRequest): Validat
   const age = request.patientAge;
   if (!age) reasons.push(issue("MISSING_AGE", "Patient age is required for protocol boundary validation."));
   else if (age.years === null || age.months === null || !Number.isInteger(age.years) || !Number.isInteger(age.months) || age.years < 0 || age.months < 0 || age.months > 11) reasons.push(issue("INVALID_AGE", "Patient age must contain non-negative whole years and 0–11 whole months."));
-  if (!request.protocol) reasons.push(issue("PROTOCOL_UNAVAILABLE", "No dosage protocol is available for this medication."));
+  if (!request.formulation || (request.conversion && !["LIQUID_VOLUME", "TABLET_QUANTITY"].includes(request.conversion.type))) {
+    reasons.push(issue("UNSUPPORTED_FORMULATION", "A supported formulation and conversion are required."));
+  } else if (!request.protocol) reasons.push(issue("PROTOCOL_UNAVAILABLE", "No dosage protocol is available for this medication."));
   else reasons.push(...validateProtocol(request.protocol, request.medication.id, request.formulation));
   return reasons.length ? { valid: false, blockingReasons: reasons } : { valid: true, blockingReasons: [] };
 }
 
 export function validateProtocol(protocol: DosageProtocol, medicationId: string, formulation: CalculationFormulation): BlockingReason[] {
   const reasons: BlockingReason[] = [];
-  if (!protocol.protocolId.trim() || !protocol.protocolVersion.trim() || protocol.medicationId !== medicationId) reasons.push(issue("INVALID_PROTOCOL", "Protocol identity or medication association is invalid."));
+  const ages = protocol.permittedAgeRange;
+  const weights = protocol.permittedWeightRange;
+  if (!ages || !weights || !Number.isSafeInteger(ages.minimumMonths) || !Number.isSafeInteger(ages.maximumMonths) ||
+      ages.minimumMonths < 0 || ages.minimumMonths > ages.maximumMonths || !Number.isFinite(weights.minimumKg) ||
+      !Number.isFinite(weights.maximumKg) || weights.minimumKg <= 0 || weights.minimumKg > weights.maximumKg) {
+    reasons.push(issue("INVALID_PROTOCOL", "Complete, ordered age and weight boundaries are required."));
+  }
+  if (!["MG_PER_KG_PER_DOSE", "MG_PER_KG_PER_DAY", "FIXED_DOSE"].includes(protocol.doseBasis) || !protocol.indicationId?.trim())
+    reasons.push(issue("INVALID_PROTOCOL", "An explicit supported dose basis and indication are required."));
+  for (const limit of [protocol.maximumSingleDose, protocol.maximumDailyDose]) {
+    if (limit !== null && (!limit || !Number.isFinite(limit.value) || limit.value <= 0))
+      reasons.push(issue("INVALID_PROTOCOL", "Dose limits must be positive finite amounts or explicitly null."));
+  }
+  if (!protocol.frequency?.label?.trim() || !Number.isSafeInteger(protocol.frequency?.dosesPerDay) || protocol.frequency.dosesPerDay <= 0)
+    reasons.push(issue("INVALID_FREQUENCY", "An explicit frequency label and whole daily count are required."));
+  if (!Array.isArray(protocol.permittedRoutes) || !Array.isArray(protocol.supportedFormulations) || !Array.isArray(protocol.sourceReferences) ||
+      !formulation.formulationId?.trim() || !formulation.administrationRoute?.trim())
+    return [...reasons, issue("INVALID_PROTOCOL", "Missing route, formulation or source metadata.")];
+  if (!protocol.protocolId?.trim() || !protocol.protocolVersion?.trim() || protocol.medicationId !== medicationId) reasons.push(issue("INVALID_PROTOCOL", "Protocol identity or medication association is invalid."));
   if (protocol.verificationStatus !== "VERIFIED") reasons.push(issue("UNVERIFIED_PROTOCOL", "The dosage protocol is not clinically verified and cannot be used by the calculation engine."));
-  if (protocol.verificationStatus === "VERIFIED" && (protocol.sourceReferences.length === 0 || !protocol.lastReviewedAt)) reasons.push(issue("INVALID_PROTOCOL", "A verified protocol must include source references and a review date."));
+  if (protocol.verificationStatus === "VERIFIED" && (!protocol.sourceReferences.length || protocol.sourceReferences.some(source => !source?.id?.trim() || !source.sourceName?.trim() || !source.publicationOrVersion?.trim() || !(source.referenceIdentifier || source.sourceUrl)) || !Number.isFinite(Date.parse(protocol.lastReviewedAt ?? "")))) reasons.push(issue("INVALID_PROTOCOL", "A verified protocol must include source references and a review date."));
   if (protocol.prescribedDoseUnit !== "mg") reasons.push(issue("UNSUPPORTED_UNIT", "Only mg-based protocol values are supported by this engine."));
   if (!Number.isFinite(protocol.prescribedDoseValue) || protocol.prescribedDoseValue <= 0) reasons.push(issue("INVALID_DOSE_VALUE", "Protocol dose value must be a positive finite number."));
   if (protocol.maximumSingleDose && protocol.maximumSingleDose.unit !== "mg") reasons.push(issue("UNSUPPORTED_UNIT", "Maximum single dose must be expressed in mg."));
   if (protocol.maximumDailyDose && protocol.maximumDailyDose.unit !== "mg") reasons.push(issue("UNSUPPORTED_UNIT", "Maximum daily dose must be expressed in mg."));
-  if (!Number.isInteger(protocol.frequency.dosesPerDay) || protocol.frequency.dosesPerDay <= 0) reasons.push(issue("INVALID_FREQUENCY", "Protocol frequency must specify a positive whole number of doses per day."));
   if (protocol.permittedRoutes.length === 0 || !protocol.permittedRoutes.includes(formulation.administrationRoute)) reasons.push(issue("UNSUPPORTED_ROUTE", "The requested administration route is not permitted by the protocol."));
   const supportedFormulation = protocol.supportedFormulations.find((entry) => entry.formulationId === formulation.formulationId && entry.dosageForm === formulation.dosageForm && entry.administrationRoute === formulation.administrationRoute);
   if (!supportedFormulation) reasons.push(issue("UNSUPPORTED_FORMULATION", "The requested formulation is not supported by the protocol."));
+  else if (supportedFormulation.tabletSplitting !== formulation.tabletSplitting ||
+      !["NOT_PERMITTED", "PERMITTED"].includes(formulation.tabletSplitting) ||
+      (formulation.concentrationMgPerMl !== undefined && supportedFormulation.concentrationMgPerMl === undefined) ||
+      (formulation.tabletStrengthMg !== undefined && supportedFormulation.tabletStrengthMg === undefined))
+    reasons.push(issue("UNSUPPORTED_FORMULATION", "Strength and splitting permissions must be explicitly authorised by the protocol."));
   else if (supportedFormulation.concentrationMgPerMl !== undefined && formulation.concentrationMgPerMl !== undefined && supportedFormulation.concentrationMgPerMl !== formulation.concentrationMgPerMl) reasons.push(issue("UNSUPPORTED_FORMULATION", "The requested concentration does not match the protocol’s supported formulation."));
   else if (supportedFormulation.tabletStrengthMg !== undefined && formulation.tabletStrengthMg !== undefined && supportedFormulation.tabletStrengthMg !== formulation.tabletStrengthMg) reasons.push(issue("UNSUPPORTED_FORMULATION", "The requested tablet strength does not match the protocol’s supported formulation."));
+  if (supportedFormulation && formulation.dosageForm === "LIQUID" && formulation.concentrationMgPerMl === undefined)
+    reasons.push(issue("MISSING_CONCENTRATION", "An explicit concentration is required for a liquid."));
+  if (supportedFormulation && formulation.dosageForm === "TABLET" && formulation.tabletStrengthMg === undefined)
+    reasons.push(issue("MISSING_TABLET_STRENGTH", "An explicit tablet strength is required."));
+  if (formulation.concentrationMgPerMl !== undefined && (!Number.isFinite(formulation.concentrationMgPerMl) || formulation.concentrationMgPerMl <= 0))
+    reasons.push(issue("INVALID_CONCENTRATION", "Invalid concentration."));
+  if (formulation.tabletStrengthMg !== undefined && (!Number.isFinite(formulation.tabletStrengthMg) || formulation.tabletStrengthMg <= 0))
+    reasons.push(issue("INVALID_TABLET_STRENGTH", "Invalid tablet strength."));
   if (!protocol.roundingPolicy) reasons.push(issue("ROUNDING_POLICY_MISSING", "The protocol has no configured rounding policy."));
   return reasons;
 }
 
 export function validatePatientBoundaries(request: CalculationRequest, protocol: DosageProtocol): BlockingReason[] {
   const reasons: BlockingReason[] = [];
-  const ageMonths = (request.patientAge?.years ?? 0) * 12 + (request.patientAge?.months ?? 0);
+  if (!request.patientAge || !request.patientWeightKg) return [issue("PATIENT_EVIDENCE_REQUIRED", "Age and measured weight are required.")];
+  const ageMonths = request.patientAge.years * 12 + request.patientAge.months;
   if (ageMonths < protocol.permittedAgeRange.minimumMonths || ageMonths > protocol.permittedAgeRange.maximumMonths) reasons.push(issue("AGE_OUT_OF_RANGE", "Patient age falls outside the protocol’s permitted age range."));
-  if ((request.patientWeightKg ?? 0) < protocol.permittedWeightRange.minimumKg || (request.patientWeightKg ?? 0) > protocol.permittedWeightRange.maximumKg) reasons.push(issue("WEIGHT_OUT_OF_RANGE", "Patient weight falls outside the protocol’s permitted weight range."));
+  if (request.patientWeightKg < protocol.permittedWeightRange.minimumKg || request.patientWeightKg > protocol.permittedWeightRange.maximumKg) reasons.push(issue("WEIGHT_OUT_OF_RANGE", "Patient weight falls outside the protocol’s permitted weight range."));
+  if (!eligibleMeasurement(request.measurement, request.patientWeightKg, request.patientAge))
+    reasons.push(issue("PATIENT_EVIDENCE_REQUIRED", "Recheck weight measurement, DOB and encounter times. Manual review required."));
   return reasons;
 }
 

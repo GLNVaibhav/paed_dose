@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { calculateDose } from "../src/modules/calculator/engine";
 import { canProceedToNextStage, evaluateClinicalSafety } from "../src/modules/safety/engine";
 import type { AllergyInformation, ClinicalSafetyInput, SafetyRule } from "../src/modules/safety/types";
-import { syntheticPerDoseProtocol, syntheticRequest, syntheticUnverifiedMedication, syntheticVerifiedMedication } from "./fixtures/calculator-fixtures";
+import { measured, syntheticPerDoseProtocol, syntheticRequest, syntheticUnverifiedMedication, syntheticVerifiedMedication } from "./fixtures/calculator-fixtures";
 
 const syntheticCalculation = calculateDose(syntheticRequest);
 const noKnownAllergies: AllergyInformation = { status: "NO_KNOWN_ALLERGIES_RECORDED", entries: [] };
@@ -11,7 +11,7 @@ const unknownAllergies: AllergyInformation = { status: "ALLERGY_STATUS_UNKNOWN",
 
 function baseInput(overrides: Partial<ClinicalSafetyInput> = {}): ClinicalSafetyInput {
   return {
-    patient: { reference: "synthetic-patient", age: { years: 4, months: 0, days: 0 }, weightKg: 10 },
+    patient: { ...measured, reference: "synthetic-patient", age: { years: 4, months: 0, days: 0 }, weightKg: 10 },
     medication: syntheticVerifiedMedication,
     formulation: syntheticRequest.formulation,
     protocol: syntheticPerDoseProtocol,
@@ -110,4 +110,13 @@ describe("deterministic clinical safety engine", () => {
     const second = evaluateClinicalSafety(baseInput());
     assert.deepEqual(first, second);
   });
+});
+
+it("cannot reuse a calculation for another encounter or strength", () => {
+  const patient = { ...baseInput().patient, weightKg: 11 };
+  const changed = evaluateClinicalSafety(baseInput({ patient }));
+  assert.ok(changed.blockingIssues.some(reason => reason.code === "CALCULATION_CONTEXT_MISMATCH"));
+  const changedForm = evaluateClinicalSafety(baseInput({ formulation: { ...syntheticRequest.formulation, concentrationMgPerMl: 1 } }));
+  assert.equal(changedForm.overallStatus, "BLOCKED");
+  assert.equal(evaluateClinicalSafety(baseInput({ calculationResult: null })).overallStatus, "BLOCKED");
 });

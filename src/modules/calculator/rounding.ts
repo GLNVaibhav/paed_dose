@@ -1,13 +1,29 @@
-import type { RoundingPolicy } from "@/modules/calculator/types";
+import Decimal from "decimal.js";
+import type { RoundingPolicy } from "./types";
 
-export function applyRounding(value: number, policy: RoundingPolicy): number {
-  if (!Number.isFinite(value)) throw new Error("Cannot round a non-finite value.");
-  if (policy.mode === "NONE") return value;
-  if (policy.mode === "DECIMAL_PLACES") {
-    if (!Number.isInteger(policy.precision) || (policy.precision ?? -1) < 0) throw new Error("Decimal-place rounding requires a non-negative integer precision.");
-    const factor = 10 ** (policy.precision ?? 0);
-    return Math.round((value + Number.EPSILON) * factor) / factor;
+// Keep intermediate calculations decimal, independent of global library settings.
+export const Amount = Decimal.clone({ precision: 64, rounding: Decimal.ROUND_HALF_UP });
+
+export function exactNumber(amount: Decimal) {
+  const number = amount.toNumber();
+  if (!Number.isFinite(number) || !amount.eq(number)) throw new Error("An explicit representable rounding policy is required.");
+  return number;
+}
+
+export function applyRounding(value: number | Decimal, policy: RoundingPolicy): number {
+  const amount = new Amount(value);
+  if (!amount.isFinite() || amount.isNegative()) throw new Error("Invalid amount.");
+  switch (policy.mode) {
+    case "NONE":
+      return exactNumber(amount);
+    case "DECIMAL_PLACES":
+      if (policy.precision === undefined || !Number.isSafeInteger(policy.precision) || policy.precision < 0 || policy.precision > 15)
+        throw new Error("Unsupported precision.");
+      return exactNumber(amount.toDecimalPlaces(policy.precision));
+    case "STEP":
+      if (!policy.step || !Number.isFinite(policy.step) || policy.step <= 0) throw new Error("Step rounding requires a positive finite step.");
+      return exactNumber(amount.toNearest(policy.step));
+    default:
+      throw new Error("Unsupported rounding mode.");
   }
-  if (!policy.step || !Number.isFinite(policy.step) || policy.step <= 0) throw new Error("Step rounding requires a positive step.");
-  return Math.round((value + Number.EPSILON) / policy.step) * policy.step;
 }

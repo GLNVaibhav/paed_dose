@@ -72,6 +72,7 @@ export const syntheticFixedProtocol: DosageProtocol = {
 export const measured = { dateOfBirth: "2022-01-01", encounterAt: "2026-01-01T05:30", measuredAt: "2026-01-01T05:25", weightSource: "MEASURED" as const };
 
 export const syntheticRequest = {
+  measurement: measured,
   patientReference: "synthetic-patient",
   patientWeightKg: 10,
   patientAge: { years: 4, months: 0, days: 0 },

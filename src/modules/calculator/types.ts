@@ -79,6 +79,7 @@ export type CalculationConversion = {
 };
 
 export type CalculationRequest = {
+  measurement?: import("../patient/types").Measurement;
   patientReference?: string;
   patientWeightKg: number | null | undefined;
   patientAge: PatientAge | null | undefined;
@@ -95,6 +96,7 @@ export type CalculationErrorCode =
   | "INVALID_WEIGHT"
   | "MISSING_AGE"
   | "INVALID_AGE"
+  | "PATIENT_EVIDENCE_REQUIRED"
   | "INVALID_PROTOCOL"
   | "PROTOCOL_UNAVAILABLE"
   | "UNVERIFIED_PROTOCOL"
@@ -127,6 +129,7 @@ export type RoundingInformation = {
 };
 
 export type CalculationResult = {
+  inputs?: CalculationRequest;
   calculationId: string;
   patientReference?: string;
   medicationReference: string;

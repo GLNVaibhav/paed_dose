@@ -74,7 +74,7 @@ export const defaultSafetyPolicy: SafetyPolicy = {
   unverifiedAllergyEntry: "WARNING",
 };
 
-export type PatientSafetyInput = {
+export type PatientSafetyInput = Partial<import("../patient/types").Measurement> & {
   reference?: string;
   age: PatientAge | null | undefined;
   weightKg: number | null | undefined;
@@ -104,6 +104,7 @@ export type SafetyIssue = {
 };
 
 export type SafetyEvaluationResult = {
+  calculationId?: string;
   evaluationId: string;
   evaluationTimestamp: string;
   overallStatus: SafetyEvaluationStatus;
