@@ -42,7 +42,7 @@ tests/            # Node test suites and isolated synthetic fixtures
 
 ## Current module status
 
-M8 builds on the existing modules. Search and review remain available. Verified medication + independent clinical release + reviewed safety coverage are required before even offering a prescribing choice. The release and coverage registries have **zero** entries.
+[M9.1 versioned review](docs/M9.1-review.md) extends the M8 baseline. Node 24 is required for the server review adapter and tests. Verified medication + independent clinical release + reviewed safety coverage are required before even offering a prescribing choice. The release and coverage registries have **zero** entries.
 
 ### M1 workspace and M2 patient management
 
@@ -107,13 +107,13 @@ The clinical safety engine is an engineering framework. It does not constitute a
 
 ### M6.5 clinical protocol management
 
-- `/protocols` provides a local development-only protocol dashboard, registry, editor, review interface, lifecycle status display, and version traceability.
-- Protocol lifecycle transitions are controlled by pure workflow functions: `DRAFT`, `SOURCE_PENDING`, `UNDER_CLINICAL_REVIEW`, `REVISION_REQUIRED`, `APPROVED`, `ACTIVE`, `REJECTED`, and `ARCHIVED`.
+- `/protocols` exposes the registry, read-only evidence and a review-only editor. It is not a clinical approval system.
+- Only author draft saves, structurally valid and assessed submissions, independent revision requests and rejections are persisted. The API has no approve or activate command.
 - The five original blank templates remain separate from the 38 source-linked observations. Each observation creates a distinct evidence-only draft with an extraction ID. All executable quantities, frequency, strength, limits, age/weight ranges, routes and policies start unset.
 - `/references` is a non-prescribing review view. It shows explicit gaps for every catalogue match and links directly to `/protocols`. The card registry is unassessed, not an approved clinical source. Original bytes are not redistributed. Check the SHA-256 in `src/data/card-document.ts` against the exact supplied PDF.
 - Review records require reviewer identity, role, comments, source material, professional qualification, and approval evidence for an approval decision. Rejection and revision requests cannot activate a protocol.
-- A new extraction remains SOURCE_EXTRACTED (SOURCE_PENDING on its associated draft). Reconcile gaps and validate source quality before UNDER_CLINICAL_REVIEW. APPROVED means clinical approval, distinct from ACTIVE. Self-reported credentials, an authorization boolean, or an ACTIVE-shaped object do not grant release. Local clinical approval is locked. See `src/modules/protocol/authority.ts`.
-- Local React state is development-only and not a secure multi-user approval system. Authentication, authorization, audit persistence, conflict handling, and qualified professional identity verification must be implemented before clinical activation.
+- A new extraction remains SOURCE_EXTRACTED (SOURCE_PENDING on its associated draft). Reconcile gaps and validate source quality before UNDER_CLINICAL_REVIEW. APPROVED means clinical approval, distinct from ACTIVE. Self-reported credentials, an authorization boolean, or an ACTIVE-shaped object do not grant release. Clinical approval and activation are independently locked. See `src/modules/protocol/authority.ts`.
+- The editor is read-only without trusted server sessions. The engineering review adapter stores source-linked draft versions, revision requests and rejections. It cannot approve or release. See [review setup, tests, hosting options and remaining blockers](docs/M9.1-review.md).
 
 The system does not currently contain clinically approved paediatric dosage protocols. It must not be used for prescribing or patient treatment.
 
