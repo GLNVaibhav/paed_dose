@@ -1,6 +1,6 @@
 # PaedDose
 
-PaedDose is a responsive clinical workstation for Indian paediatricians and medical practitioners. M1 establishes the shell, M2 adds session-local patient information, and M3 adds a verification-first medication catalogue for future outpatient workflows.
+Development-only paediatric dose and source review for India. **No production clinical releases. Do not use for patient care.** See the [ranked repository audit, data contract and release dependencies](docs/M8-audit.md).
 
 ## Technology stack
 
@@ -8,18 +8,19 @@ PaedDose is a responsive clinical workstation for Indian paediatricians and medi
 - TypeScript (strict mode)
 - Tailwind CSS with shadcn/ui-style local primitives
 - Lucide React icons
-- Inter typography via `next/font`
+- Local system fonts (no build-time Google request)
 
 ## Installation
 
 ```bash
-npm install
+pnpm install --frozen-lockfile
 ```
 
 ## Development commands
 
 ```bash
 npm run dev       # Start the development server
+npm test          # Run all application and boundary tests (Node 24)
 npm run lint      # Run ESLint
 npm run typecheck # Run the TypeScript compiler without emitting files
 npm run build     # Create a production build
@@ -34,34 +35,22 @@ src/
 ├── components/   # Layout, dashboard, and reusable UI components
 ├── data/         # Navigation, medication catalogue, and source registry
 ├── lib/           # Shared utilities
-├── modules/      # Reserved for future patient, medication, calculator, and safety logic
+├── modules/      # Patient, medication, protocol, engine, safety, workflow and result logic
 └── types/        # Shared TypeScript types
-tests/            # Reserved for application tests
+tests/            # Node test suites and isolated synthetic fixtures
 ```
 
 ## Current module status
 
-Module 7 is complete on the `dev` branch. It preserves M1–M6.5, adds traceable results and prescription-style presentation, and keeps `/calculator` and `/results` clinically gated because no verified protocols or production safety rules are supplied.
+M8 builds on the existing modules. Search and review remain available. Verified medication + independent clinical release + reviewed safety coverage are required before even offering a prescribing choice. The release and coverage registries have **zero** entries.
 
-### M2 patient management
+### M1 workspace and M2 patient management
 
-- Patient reference: optional, non-identifying label limited to 80 characters.
-- Age: required years and months fields, including `0 years, 0 months` for newborns; maximum supported age is 18 years 0 months.
-- Date of birth: optional, future dates are rejected. A calculated age is shown when no manual age exists; conflicting manual age and DOB require an explicit choice.
-- Weight: required, positive kilograms with decimal values supported. Values above 100 kg are flagged for manual review and values above 200 kg are rejected.
-- Height: optional, positive centimetres; values above 250 cm require manual review.
-- Actions: Save patient, Edit patient, and Clear patient update the active patient summary without creating fabricated records.
-
-Validation messages identify missing required fields, invalid numeric values, future DOB, age/DOB conflicts, and unreasonable entries. Patient information is held in React session state only; it is not persisted to a database, browser storage, external service, or analytics system. Clearing the patient resets the active state.
-
-Module 1 includes:
-
-- A responsive clinical workspace shell with desktop and mobile navigation.
-- Dashboard welcome section, six medication category placeholders, empty recent-medicines state, and clinical safety notice.
-- Consistent routes for `/calculator`, `/medicines`, `/references`, and `/settings`.
-- No medication calculations, dosage recommendations, prescriptions, or clinical validation claims.
-
-M2 did not implement medication databases, dosage calculations, prescriptions, or clinical recommendations; M3 now adds only the structured catalogue described below.
+- The dashboard links each category to a filtered review catalogue. `/calculator` retains a single in-memory encounter. No patient record is sent to the server or saved to storage.
+- Required: full DOB, encounter time, actual measured kg, measurement time and confirmation. No separate manual age, age-to-weight or weight-to-age inference. Non-identifying reference and height remain optional.
+- IST dates, completed years/months/days with original-day month anchoring. Birthday on a missing calendar day clamps to month end. Birth date displays zero completed days. This is calendar age, **not** elapsed neonatal hours, gestation or corrected age. The existing eligibility model is completed months only. Do not map neonatal, preterm, day- or hour-specific guidance onto it.
+- Stale means measured before the local encounter date. Such measurements block pending review/reweighing. Future, pre-birth and post-encounter measurements are invalid. Same-day is a provisional engineering hold, **not** an approved freshness standard. DOB is required for this exact-age workflow. No fallback exists for uncertain DOB.
+- Development limits carried over: through the 18th birthday; positive kg up to 200, with manual review above 100; optional positive height up to 250 cm. These are not protocol eligibility rules. Edits clear downstream state. Patient details and calculations are not persisted. Use non-identifying test data only.
 
 ### M3 medication database
 
@@ -79,7 +68,7 @@ M2 did not implement medication databases, dosage calculations, prescriptions, o
 3. Keep the record `UNVERIFIED` or `UNDER_REVIEW` until an independent review is complete; do not expose formulations or routes before verification.
 4. Run lint, typecheck, build, and the medication search/detail workflow before committing.
 
-## M4 and upcoming modules
+## Calculation and governance
 
 Future work may add verified formulation content, prescription summaries, and clinical references. These remain outside the completed M1–M6 scope.
 
@@ -96,6 +85,8 @@ Medication selection does not authorize prescribing or dose calculation. Every f
 
 The calculation engine is an engineering implementation. No clinically verified dosage protocols are currently supplied. It must not be used for prescribing or patient treatment.
 
+M4 is arithmetic, not release authority. Decimal intermediate values use decimal.js and half-up ties for explicit decimal or step rounding. We check both pre-rounding and delivered single and daily exposures. Conversion requires matching route, formulation and explicit supported strength. Fractional tablets require the exact authorised fraction. Repeating decimal outputs without an explicit representable policy fail closed. The request snapshot (including weight evidence, protocol, frequency, units, strength, rounding, sources and timestamps) is detached from caller edits and kept in memory only. Blocked attempts remain inspectable to tests/audit; these numbers are not result or prescription data.
+
 ### M5 clinical safety engine
 
 - Pure safety models and evaluation logic live under `src/modules/safety/`.
@@ -111,31 +102,26 @@ The clinical safety engine is an engineering framework. It does not constitute a
 ### M6 medication search and selection
 
 - `/medicines` provides generic/brand search, category and verification filters, formulation availability filtering, result counts, clear filters, empty states, and detail views.
-- The calculator workflow reuses the same catalogue for a session-only medication selection. Changing or clearing a medication clears its formulation selection.
-- Formulation controls render only when the selected record actually contains formulation data; no missing strengths, routes, or brands are inferred.
-- Selection converts the displayed catalogue item back to the canonical `MedicationRecord` and invokes the M5 safety engine. Current `UNVERIFIED` records, missing protocols, and missing patient information remain blocked.
-- No medication selection is a prescribing recommendation, dose calculation, prescription, or authorization for treatment.
+- Catalogue records can be inspected but do not create calculator selections. Changes in patient, medicine, indication or formulation invalidate the dependent result.
+- `src/modules/workflow/encounter.ts` is the encounter entry point. It re-resolves choices against released snapshot, verified medicine, eligible patient, strength/route, sourced protocol and reviewed rule coverage; calls M4 then M5 and links the evaluation to the exact calculation ID. A clean engine status in isolation is never a release.
 
 ### M6.5 clinical protocol management
 
 - `/protocols` provides a local development-only protocol dashboard, registry, editor, review interface, lifecycle status display, and version traceability.
 - Protocol lifecycle transitions are controlled by pure workflow functions: `DRAFT`, `SOURCE_PENDING`, `UNDER_CLINICAL_REVIEW`, `REVISION_REQUIRED`, `APPROVED`, `ACTIVE`, `REJECTED`, and `ARCHIVED`.
-- The five research-priority templates are empty draft records for Paracetamol, Ibuprofen, Cetirizine, Amoxicillin, and Ondansetron. No dose values, frequencies, durations, age/weight limits, concentrations, brands, contraindications, interactions, or sources are populated.
-- `src/data/protocol-sources.ts` is an intentionally empty source registry. Protocol submission requires source IDs that resolve to traceable, acceptable-quality registry entries; structural completeness does not establish clinical correctness.
+- The five original blank templates remain separate from the 38 source-linked observations. Each observation creates a distinct evidence-only draft with an extraction ID. All executable quantities, frequency, strength, limits, age/weight ranges, routes and policies start unset.
+- `/references` is a non-prescribing review view. It shows explicit gaps for every catalogue match and links directly to `/protocols`. The card registry is unassessed, not an approved clinical source. Original bytes are not redistributed. Check the SHA-256 in `src/data/card-document.ts` against the exact supplied PDF.
 - Review records require reviewer identity, role, comments, source material, professional qualification, and approval evidence for an approval decision. Rejection and revision requests cannot activate a protocol.
-- The M4 bridge can materialize a calculation-ready `DosageProtocol` only from an active, fully structured, source-backed, qualifiedly reviewed record with a verified medication and explicit activation authorization. The production UI supplies no activation authorization, so no calculation-ready protocol is currently available.
+- A new extraction remains SOURCE_EXTRACTED (SOURCE_PENDING on its associated draft). Reconcile gaps and validate source quality before UNDER_CLINICAL_REVIEW. APPROVED means clinical approval, distinct from ACTIVE. Self-reported credentials, an authorization boolean, or an ACTIVE-shaped object do not grant release. Local clinical approval is locked. See `src/modules/protocol/authority.ts`.
 - Local React state is development-only and not a secure multi-user approval system. Authentication, authorization, audit persistence, conflict handling, and qualified professional identity verification must be implemented before clinical activation.
 
 The system does not currently contain clinically approved paediatric dosage protocols. It must not be used for prescribing or patient treatment.
 
-### M7 results and prescription summary
+### M7 results
 
-- `/results` uses a pure results view-model builder over the actual M4 `CalculationResult`, M5 `SafetyEvaluationResult`, M2 patient, M3 medication, M6 formulation, and M6.5 protocol models.
-- The interface separates patient, medication, calculation, clinical safety, and protocol traceability sections. Missing fields display as unavailable; no values are inferred or recalculated in React components.
-- M5 blocking issues, M4 blocking results, unverified medication, inactive protocols, missing source references, and absent calculations produce an explicit blocked state.
-- A prescription-style summary is rendered only when the calculation succeeds, M5 returns `APPROVED_FOR_NEXT_STAGE`, the medication is verified, the protocol is ACTIVE, and traceable protocol sources are present.
-- Browser printing is disabled unless all of those gates pass. The print stylesheet removes application navigation and controls while preserving safety visibility when printing is eventually authorized.
-- The current production route intentionally has no patient, medication, calculation, or protocol result and cannot print. Synthetic complete-result fixtures exist only in automated tests.
+- Results belong to the same calculator encounter. `/results` redirects there instead of creating a separate empty result.
+- A detached, incomplete, synthetic, unverified, mismatched or blocked input cannot display dose, daily exposure or administration quantities in the results view or enable printing. A software success does not constitute clinical approval.
+- Session integrity checks are not a secure server, persistent audit store, authentication system or prescribing licence. See [release prerequisites](docs/M8-audit.md).
 
 ## Safety
 
