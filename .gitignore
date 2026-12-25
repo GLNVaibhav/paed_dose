@@ -4,3 +4,6 @@ out/
 .env*
 *.log
 *.tsbuildinfo
+*.sqlite
+*.sqlite-*
+sessions.json

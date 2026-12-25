@@ -132,6 +132,19 @@ export class ReviewStore {
       });
     });
   }
+  statuses(): Record<string, ProtocolDraft["lifecycleStatus"]> {
+    const rows = this.db
+      .prepare(
+        `SELECT id, json_extract(event,'$.draft.lifecycleStatus') AS status
+       FROM revisions JOIN (SELECT id, MAX(revision) AS revision FROM revisions GROUP BY id)
+       USING(id,revision)`,
+      )
+      .all();
+    return Object.fromEntries(
+      rows.map((row) => [String(row.id), row.status as ProtocolDraft["lifecycleStatus"]]),
+    );
+  }
+
   history(id: string): History {
     const rows = this.db
       .prepare(

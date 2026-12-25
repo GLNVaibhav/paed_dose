@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "review:init": "node --import tsx scripts/init-review.ts",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
