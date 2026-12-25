@@ -24,7 +24,8 @@ export function evaluateClinicalSafety(input: ClinicalSafetyInput): SafetyEvalua
     blockingIssues.push({ code: "REVIEW_UNRESOLVED_CLINICAL_RECORDS", severity: "BLOCKING", message: "Review the supplied interaction and contraindication records. This software cannot resolve them automatically." });
   const original = calc?.inputs;
   const patient = input.patient;
-  if (calc && (!original || calc.patientReference !== patient.reference ||
+  if (calc && (!original || original.measurement?.weightSource !== patient.weightSource ||
+      JSON.stringify(original.patientAge) !== JSON.stringify(patient.age) || calc.patientReference !== patient.reference ||
       calc.inputWeightKg !== patient.weightKg || calc.medicationReference !== input.medication?.id ||
       calc.protocolReference !== input.protocol?.protocolId || calc.protocolVersion !== input.protocol?.protocolVersion ||
       original.measurement?.dateOfBirth !== patient.dateOfBirth || original.measurement?.measuredAt !== patient.measuredAt ||
@@ -53,7 +54,7 @@ export function evaluateClinicalSafety(input: ClinicalSafetyInput): SafetyEvalua
     addIssues([triggered]);
   });
 
-  if (input.allergyInformation?.status === "NO_KNOWN_ALLERGIES_RECORDED" && input.allergyInformation.entries.length)
+  if (input.allergyInformation?.status === "NO_KNOWN_ALLERGIES_RECORDED" && input.allergyInformation.entries?.length)
     blockingIssues.push({ code: "CONFLICTING_ALLERGY_HISTORY", severity: "BLOCKING", message: "Allergy history conflicts with the recorded entries." });
   const hasUnknownAllergy = warnings.some((issue) => issue.code === "ALLERGY_STATUS_UNKNOWN") || informationalMessages.some((issue) => issue.code === "ALLERGY_STATUS_UNKNOWN");
   const overallStatus = blockingIssues.length ? "BLOCKED" : (hasUnknownAllergy ? "INCOMPLETE_INFORMATION" : (warnings.length ? "WARNING" : "APPROVED_FOR_NEXT_STAGE"));

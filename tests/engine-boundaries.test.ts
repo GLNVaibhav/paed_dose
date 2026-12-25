@@ -95,3 +95,20 @@ test("bad patient confirmation, unknown conversion, future calculation timestamp
     assert.notEqual(calculateDose({ ...request, ...patch } as typeof request).validationStatus, "SUCCESS");
   }
 });
+
+test("fractional tablet arithmetic requires the exact product-specific fraction and never guesses a split", () => {
+  const product = { ...request.protocol.supportedFormulations[1], tabletSplitting: "PERMITTED" as const };
+  const calculate = (formulation: typeof product) => calculateDose({ ...request, patientWeightKg: 5, formulation,
+    protocol: { ...request.protocol, supportedFormulations: [formulation] }, conversion: { type: "TABLET_QUANTITY" } });
+  assert.equal(calculate(product).validationStatus, "BLOCKED");
+  const half = { ...product, permittedTabletFractions: [0.5] };
+  assert.equal(calculate(half).tabletQuantity, 0.5);
+  assert.equal(calculate({ ...half, permittedTabletFractions: [0.25] }).validationStatus, "BLOCKED");
+});
+
+test("missing protocol remains unavailable, not a fixed or weight-based default", () => {
+  const denied = calculateDose({ ...request, protocol: null });
+  assert.equal(denied.validationStatus, "PROTOCOL_UNAVAILABLE");
+  assert.equal(denied.calculatedDoseMg, undefined);
+  assert.ok(denied.blockingReasons.some(issue => issue.code === "PROTOCOL_UNAVAILABLE"));
+});

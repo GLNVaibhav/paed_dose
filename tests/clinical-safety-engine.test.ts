@@ -129,3 +129,12 @@ it("contradictory allergy entries cannot pass as a negative history", () => {
   assert.equal(result.overallStatus, "BLOCKED");
   assert.ok(result.blockingIssues.some(reason => reason.code === "CONFLICTING_ALLERGY_HISTORY"));
 });
+
+it("contraindication data cannot be silently ignored in an otherwise passing assessment", () => {
+  const result = evaluateClinicalSafety(baseInput({ contraindications: [{
+    medicationId: syntheticVerifiedMedication.id, contraindication: "Synthetic test only", applicablePatientConditions: [],
+    severity: "BLOCKING", sourceReferences: syntheticPerDoseProtocol.sourceReferences, verificationStatus: "VERIFIED",
+  }] }));
+  assert.equal(result.overallStatus, "BLOCKED");
+  assert.ok(result.blockingIssues.some(issue => issue.code === "REVIEW_UNRESOLVED_CLINICAL_RECORDS"));
+});

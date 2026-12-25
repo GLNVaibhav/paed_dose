@@ -71,6 +71,7 @@ export function validateProtocol(protocol: DosageProtocol, medicationId: string,
     reasons.push(issue("UNSUPPORTED_FORMULATION", "Ambiguous formulation, route or incompatible strength fields."));
   if (!supportedFormulation) reasons.push(issue("UNSUPPORTED_FORMULATION", "The requested formulation is not supported by the protocol."));
   else if (supportedFormulation.tabletSplitting !== formulation.tabletSplitting ||
+      JSON.stringify(supportedFormulation.permittedTabletFractions) !== JSON.stringify(formulation.permittedTabletFractions) ||
       !["NOT_PERMITTED", "PERMITTED"].includes(formulation.tabletSplitting) ||
       (formulation.concentrationMgPerMl !== undefined && supportedFormulation.concentrationMgPerMl === undefined) ||
       (formulation.tabletStrengthMg !== undefined && supportedFormulation.tabletStrengthMg === undefined))

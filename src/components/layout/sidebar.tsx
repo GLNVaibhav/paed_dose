@@ -29,7 +29,7 @@ export function Sidebar({ mobileOpen = false, onClose }: SidebarProps) {
           })}
         </div>
       </nav>
-      <div className="border-t border-border p-4"><div className="rounded-md bg-slate-50 p-3"><p className="text-xs font-semibold text-slate-700">Module 1</p><p className="mt-1 text-xs leading-5 text-slate-500">Application foundation</p></div></div>
+      <div className="border-t border-border p-4"><div className="rounded-md bg-slate-50 p-3"><p className="text-xs font-semibold text-slate-700">Clinical release</p><p className="mt-1 text-xs leading-5 text-slate-500">Locked · Review only</p></div></div>
     </aside>
   );
 }

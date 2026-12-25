@@ -37,6 +37,8 @@ export type SupportedFormulation = {
   concentrationMgPerMl?: number;
   tabletStrengthMg?: number;
   tabletSplitting: "NOT_PERMITTED" | "PERMITTED";
+  /** Explicit reviewed fractions, e.g. a permitted fraction of one tablet. */
+  permittedTabletFractions?: readonly number[];
 };
 
 export type DoseFrequency = {
@@ -72,6 +74,8 @@ export type CalculationFormulation = {
   concentrationMgPerMl?: number;
   tabletStrengthMg?: number;
   tabletSplitting: "NOT_PERMITTED" | "PERMITTED";
+  /** Explicit reviewed fractions, e.g. a permitted fraction of one tablet. */
+  permittedTabletFractions?: readonly number[];
 };
 
 export type CalculationConversion = {
@@ -129,6 +133,7 @@ export type RoundingInformation = {
 };
 
 export type CalculationResult = {
+  /** Detached input snapshot; missing on legacy results, which cannot be released. */
   inputs?: CalculationRequest;
   calculationId: string;
   patientReference?: string;

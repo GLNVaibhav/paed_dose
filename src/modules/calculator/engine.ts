@@ -74,7 +74,7 @@ export function calculateDose(request: CalculationRequest): CalculationResult {
   if (request.conversion?.type === "TABLET_QUANTITY") {
     if (request.formulation.dosageForm !== "TABLET") return { ...result, validationStatus: "BLOCKED", blockingReasons: [{ code: "UNSUPPORTED_FORMULATION", message: "Tablet quantity conversion requires a tablet formulation." }] };
     if (request.formulation.tabletStrengthMg === undefined) return { ...result, validationStatus: "BLOCKED", blockingReasons: [{ code: "MISSING_TABLET_STRENGTH", message: "Tablet quantity conversion requires an explicit tablet strength." }] };
-    try { result.tabletQuantity = convertMgToTablets(roundedPerDose, request.formulation.tabletStrengthMg, request.formulation.tabletSplitting); } catch (error) { return { ...result, validationStatus: "BLOCKED", blockingReasons: [{ code: "UNSUPPORTED_FORMULATION", message: error instanceof Error ? error.message : "Tablet conversion is not permitted." }] }; }
+    try { result.tabletQuantity = convertMgToTablets(roundedPerDose, request.formulation.tabletStrengthMg, request.formulation.tabletSplitting, request.formulation.permittedTabletFractions); } catch (error) { return { ...result, validationStatus: "BLOCKED", blockingReasons: [{ code: "UNSUPPORTED_FORMULATION", message: error instanceof Error ? error.message : "Tablet conversion is not permitted." }] }; }
   }
   return result;
 }
