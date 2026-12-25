@@ -1,3 +1,33 @@
-import { Settings } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-export default function SettingsPage() { return <div className="mx-auto flex min-h-[60vh] max-w-2xl items-center justify-center"><Card className="w-full"><CardContent className="p-8 text-center sm:p-12"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-primary"><Settings className="h-7 w-7" /></span><h1 className="mt-6 text-2xl font-bold tracking-tight text-slate-950">Settings coming soon</h1><p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-500">Workspace preferences and configuration will be introduced in a future module.</p><p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Under development · Module 1</p></CardContent></Card></div>; }
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MAX_AGE_YEARS, MAX_WEIGHT_KG, MANUAL_REVIEW_WEIGHT_KG } from "@/modules/patient/validation";
+
+export default function SettingsPage() {
+  return (
+    <Card className="mx-auto max-w-3xl">
+      <CardHeader>
+        <CardTitle>Encounter policy</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p>Read-only development settings. Clinical sign-off is pending.</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            Time zone: India Standard Time (UTC+05:30). Age is calculated at the encounter from the date of
+            birth.
+          </li>
+          <li>
+            Measured weight must be recorded on the encounter date, no later than the encounter. Previous-day
+            measurements require review.
+          </li>
+          <li>
+            Existing development limits: up to the {MAX_AGE_YEARS}th birthday and {MAX_WEIGHT_KG} kg. Above{" "}
+            {MANUAL_REVIEW_WEIGHT_KG} kg, calculation is held for manual review.
+          </li>
+          <li>
+            Patient details are held in this page only. Clearing, refreshing or leaving the calculator ends the
+            encounter.
+          </li>
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+
 import { useMemo, useState } from "react";
 import { Filter, RotateCcw, Search, ShieldAlert } from "lucide-react";
 import { MedicationDetail } from "@/components/medication/medication-detail";
@@ -17,21 +19,24 @@ const initialFilters: MedicationFilters = {
   query: "", category: "ALL", verificationStatus: "ALL", dosageForm: "ALL", administrationRoute: "ALL", formulationAvailability: "ALL",
 };
 
-export function MedicationCatalogue({ onSelectMedication }: { onSelectMedication?: (medication: Medication) => void }) {
-  const [filters, setFilters] = useState<MedicationFilters>(initialFilters);
+export function MedicationCatalogue() {
+  const category = useSearchParams().get("category");
+  const [filters, setFilters] = useState<MedicationFilters>(() => ({
+    ...initialFilters, category: MEDICATION_CATEGORIES.find(item => item === category) ?? "ALL"
+  }));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const filtered = useMemo(() => filterMedications(catalog, filters), [filters]);
   const selected = selectedId ? catalog.find((medication) => medication.id === selectedId) ?? null : null;
   const setFilter = <K extends keyof MedicationFilters,>(key: K, value: MedicationFilters[K]) => setFilters((current) => ({ ...current, [key]: value }));
 
-  if (selected) return <MedicationDetail medication={selected} onBack={() => setSelectedId(null)} onSelect={onSelectMedication} />;
+  if (selected) return <MedicationDetail medication={selected} onBack={() => setSelectedId(null)} />;
 
   return (
     <div className="space-y-7">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <div className="flex items-center gap-2"><Badge>{onSelectMedication ? "Medication selection" : "Module 3 · Catalogue"}</Badge><span className="text-xs font-medium text-slate-400">{catalog.length} candidate records</span></div>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{onSelectMedication ? "Select a medication" : "Medication database"}</h1>
+          <div className="flex items-center gap-2"><Badge>Module 3 · Catalogue</Badge><span className="text-xs font-medium text-slate-400">{catalog.length} candidate records</span></div>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Medication database</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Search and inspect structured catalogue entries. Selection does not provide prescribing guidance or authorize dose calculation.</p>
         </div>
         <div className="flex items-center gap-2 text-xs font-medium text-slate-500"><ShieldAlert className="h-4 w-4 text-amber-600" />Verification-first catalogue</div>

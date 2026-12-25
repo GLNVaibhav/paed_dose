@@ -1,5 +1,6 @@
-import { ResultsSummary } from "@/components/results/results-summary";
+import { redirect } from "next/navigation";
 
+// A result belongs to the in-memory encounter, not a shareable URL.
 export default function ResultsPage() {
-  return <ResultsSummary input={{ patient: null, medication: null, formulation: null, protocol: null, calculationResult: null, safetyEvaluation: null }} />;
+  redirect("/calculator");
 }

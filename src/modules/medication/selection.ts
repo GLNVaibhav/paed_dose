@@ -1,4 +1,4 @@
-import type { MedicationRecord, VerificationStatus } from "@/modules/medication/types";
+import type { MedicationRecord } from "@/modules/medication/types";
 
 export type MedicationSelectionStatus = "EMPTY" | "SELECTED" | "BLOCKED";
 
@@ -16,7 +16,13 @@ export const emptyMedicationSelection: MedicationSelection = {
   selectionStatus: "EMPTY",
 };
 
-export function selectMedication(medication: MedicationRecord, now = new Date().toISOString()): MedicationSelection {
+export function selectMedication(
+  medication: MedicationRecord,
+  now = new Date().toISOString(),
+): MedicationSelection {
+  if (medicationSelectionStatus(medication, true) !== "SELECTED") {
+    return { ...emptyMedicationSelection, selectionStatus: "BLOCKED" };
+  }
   return {
     selectedMedicationId: medication.id,
     selectedFormulationId: null,
@@ -25,9 +31,19 @@ export function selectMedication(medication: MedicationRecord, now = new Date().
   };
 }
 
-export function selectFormulation(selection: MedicationSelection, formulationId: string, medication: MedicationRecord): MedicationSelection {
+export function selectFormulation(
+  selection: MedicationSelection,
+  formulationId: string,
+  medication: MedicationRecord,
+): MedicationSelection {
   const exists = medication.formulations.some((formulation) => formulation.id === formulationId);
-  if (!exists || selection.selectedMedicationId !== medication.id) return { ...selection, selectedFormulationId: null };
+  if (
+    medication.verificationStatus !== "VERIFIED" ||
+    selection.selectionStatus !== "SELECTED" ||
+    !exists ||
+    selection.selectedMedicationId !== medication.id
+  )
+    return { ...selection, selectedFormulationId: null };
   return { ...selection, selectedFormulationId: formulationId };
 }
 
@@ -35,7 +51,10 @@ export function clearMedicationSelection(): MedicationSelection {
   return { ...emptyMedicationSelection };
 }
 
-export function medicationSelectionStatus(medication: MedicationRecord | null, hasPatient: boolean): MedicationSelectionStatus {
+export function medicationSelectionStatus(
+  medication: MedicationRecord | null,
+  hasPatient: boolean,
+): MedicationSelectionStatus {
   if (!medication) return "EMPTY";
-  return !hasPatient || medication.verificationStatus !== ("VERIFIED" satisfies VerificationStatus) ? "BLOCKED" : "SELECTED";
+  return !hasPatient || medication.verificationStatus !== "VERIFIED" ? "BLOCKED" : "SELECTED";
 }
