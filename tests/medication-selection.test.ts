@@ -30,7 +30,7 @@ test("selection, formulation selection, switching, and clearing are deterministi
 
 test("selected unverified medication cannot bypass the M5 safety gate", () => {
   const result = evaluateClinicalSafety({
-    patient: { age: { years: 4, months: 0 }, weightKg: 16 },
+    patient: { age: { years: 4, months: 0, days: 0 }, weightKg: 16 },
     medication: medications[0],
     formulation: null,
     protocol: null,

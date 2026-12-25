@@ -69,10 +69,12 @@ export const syntheticFixedProtocol: DosageProtocol = {
   prescribedDoseValue: 40,
 };
 
+export const measured = { dateOfBirth: "2022-01-01", encounterAt: "2026-01-01T05:30", measuredAt: "2026-01-01T05:25", weightSource: "MEASURED" as const };
+
 export const syntheticRequest = {
   patientReference: "synthetic-patient",
   patientWeightKg: 10,
-  patientAge: { years: 4, months: 0 },
+  patientAge: { years: 4, months: 0, days: 0 },
   medication: syntheticVerifiedMedication,
   protocol: syntheticPerDoseProtocol,
   formulation: { formulationId: "synthetic-liquid", dosageForm: "LIQUID" as const, administrationRoute: "ORAL", concentrationMgPerMl: 10, tabletSplitting: "NOT_PERMITTED" as const },

@@ -68,7 +68,7 @@ describe("deterministic dosage calculation engine", () => {
     const overWeight = calculateDose({ ...syntheticRequest, patientWeightKg: 101 });
     assert.equal(overWeight.validationStatus, "BLOCKED");
     assert.equal(overWeight.blockingReasons[0]?.code, "WEIGHT_OUT_OF_RANGE");
-    const overAge = calculateDose({ ...syntheticRequest, patientAge: { years: 19, months: 0 } });
+    const overAge = calculateDose({ ...syntheticRequest, patientAge: { years: 19, months: 0, days: 0 } });
     assert.equal(overAge.validationStatus, "BLOCKED");
     assert.equal(overAge.blockingReasons[0]?.code, "AGE_OUT_OF_RANGE");
   });

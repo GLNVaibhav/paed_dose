@@ -11,7 +11,7 @@ const unknownAllergies: AllergyInformation = { status: "ALLERGY_STATUS_UNKNOWN",
 
 function baseInput(overrides: Partial<ClinicalSafetyInput> = {}): ClinicalSafetyInput {
   return {
-    patient: { reference: "synthetic-patient", age: { years: 4, months: 0 }, weightKg: 10 },
+    patient: { reference: "synthetic-patient", age: { years: 4, months: 0, days: 0 }, weightKg: 10 },
     medication: syntheticVerifiedMedication,
     formulation: syntheticRequest.formulation,
     protocol: syntheticPerDoseProtocol,

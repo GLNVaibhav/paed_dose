@@ -1,86 +1,93 @@
-import type { PatientDraft, Patient, PatientAge, ValidationErrors } from "@/modules/patient/types";
+import type { PatientDraft, Patient, PatientAge, ValidationErrors, Measurement } from "./types";
 
 export const MAX_AGE_YEARS = 18;
 export const MAX_WEIGHT_KG = 200;
 export const MANUAL_REVIEW_WEIGHT_KG = 100;
 export const MAX_HEIGHT_CM = 250;
+const DAY = 86_400_000;
+const IST = 330 * 60_000;
 
-export function parseNonNegativeNumber(value: string): number | null {
-  if (value.trim() === "") return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+export function istMinute(now = new Date()) {
+  return new Date(now.getTime() + IST).toISOString().slice(0, 16);
 }
 
-export function calculateAgeFromDob(dateOfBirth: string, today = new Date()): PatientAge | null {
-  if (!dateOfBirth) return null;
-  const dob = new Date(`${dateOfBirth}T00:00:00`);
-  if (Number.isNaN(dob.getTime()) || dob > today) return null;
+// Never parse a local date via the host's timezone, or accept normalised dates.
+function calendar(value: string): number | null {
+  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return null;
+  const time = Date.parse(value + "T00:00:00Z");
+  return Number.isFinite(time) && new Date(time).toISOString().startsWith(value) ? time : null;
+}
 
-  let years = today.getFullYear() - dob.getFullYear();
-  let months = today.getMonth() - dob.getMonth();
-  if (today.getDate() < dob.getDate()) months -= 1;
-  if (months < 0) {
-    years -= 1;
-    months += 12;
+function validMinute(value: string) {
+  return /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) && calendar(value.slice(0, 10)) !== null;
+}
+
+export function calculateAgeFromDob(dateOfBirth: string, encounterDate: string): PatientAge | null {
+  const birth = calendar(dateOfBirth);
+  const end = calendar(encounterDate);
+  if (birth === null || end === null || end < birth) return null;
+  const dob = new Date(birth);
+  const at = new Date(end);
+  // Anchor to the original day, clamped only to the last calendar day of
+  // the target month. Do not chain shorter months or divide days by 30.
+  function anniversary(offset: number) {
+    const month = dob.getUTCMonth() + offset;
+    const last = new Date(Date.UTC(dob.getUTCFullYear(), month + 1, 0)).getUTCDate();
+    return Date.UTC(dob.getUTCFullYear(), month, Math.min(last, dob.getUTCDate()));
   }
-  return years >= 0 ? { years, months } : null;
+  let count = (at.getUTCFullYear() - dob.getUTCFullYear()) * 12 + at.getUTCMonth() - dob.getUTCMonth();
+  if (anniversary(count) > end) count--;
+  return { years: Math.floor(count / 12), months: count % 12, days: (end - anniversary(count)) / DAY };
 }
 
 export function formatAge(age: PatientAge): string {
-  const years = age.years ?? 0;
-  const months = age.months ?? 0;
-  if (years === 0 && months === 0) return "Newborn";
-  const parts: string[] = [];
-  if (years > 0) parts.push(`${years} ${years === 1 ? "year" : "years"}`);
-  if (months > 0) parts.push(`${months} ${months === 1 ? "month" : "months"}`);
-  return parts.join(", ");
+  const parts = [[age.years, "year"], [age.months, "month"], [age.days, "day"]] as const;
+  return parts.filter(([n, unit]) => n || unit === "day")
+    .map(([n, unit]) => n + " " + unit + (n === 1 ? "" : "s")).join(", ");
 }
 
-export function sameAge(first: PatientAge, second: PatientAge): boolean {
-  return first.years === second.years && first.months === second.months;
+function positiveDecimal(text: string) {
+  return /^(?:\d+\.?\d*|\.\d+)$/.test(text) && Number.isFinite(Number(text)) && Number(text) > 0;
 }
 
-export function validatePatientDraft(draft: PatientDraft, today = new Date()): { errors: ValidationErrors; patient?: Patient } {
+export function validatePatientDraft(draft: PatientDraft, now = new Date()): { errors: ValidationErrors; patient?: Patient } {
   const errors: ValidationErrors = {};
-  const years = parseNonNegativeNumber(draft.age.years?.toString() ?? "");
-  const months = parseNonNegativeNumber(draft.age.months?.toString() ?? "");
-
-  if (years === null || months === null) {
-    errors.age = "Enter the patient’s age in years and months. Use 0 for newborns.";
-  } else if (!Number.isInteger(years) || !Number.isInteger(months) || years > MAX_AGE_YEARS || months > 11 || (years === MAX_AGE_YEARS && months > 0)) {
-    errors.age = `Enter an age from 0 years 0 months to ${MAX_AGE_YEARS} years 0 months.`;
+  const { dateOfBirth, encounterAt, measuredAt } = draft;
+  const day = encounterAt?.slice(0, 10);
+  const age = calculateAgeFromDob(dateOfBirth, day);
+  if (!validMinute(encounterAt) || encounterAt > istMinute(now)) errors.encounterAt = "Enter a valid encounter time, not in the future.";
+  if (!age) errors.dateOfBirth = "Enter a valid DOB on or before the encounter.";
+  else if (age.years > MAX_AGE_YEARS || (age.years === MAX_AGE_YEARS && (age.months || age.days))) {
+    errors.dateOfBirth = "Encounter is beyond the 18th birthday. Manual review required.";
   }
-
-  const weight = Number(draft.weightKg);
-  if (!draft.weightKg.trim() || !Number.isFinite(weight) || weight <= 0) {
-    errors.weightKg = "Enter a positive patient weight in kilograms.";
-  } else if (weight > MAX_WEIGHT_KG) {
-    errors.weightKg = `Weight above ${MAX_WEIGHT_KG} kg cannot be accepted without manual review.`;
+  if (!draft.measured) errors.measured = "Confirm measured weight. Estimates cannot be used.";
+  if (!positiveDecimal(draft.weightKg) || Number(draft.weightKg) > MAX_WEIGHT_KG) {
+    errors.weightKg = "Enter measured kilograms greater than zero and no more than " + MAX_WEIGHT_KG + ".";
   }
-
-  if (draft.dateOfBirth) {
-    const dob = new Date(`${draft.dateOfBirth}T00:00:00`);
-    if (Number.isNaN(dob.getTime())) errors.dateOfBirth = "Enter a valid date of birth.";
-    else if (dob > today) errors.dateOfBirth = "Date of birth cannot be in the future.";
+  if (!validMinute(measuredAt) || measuredAt > encounterAt || measuredAt.slice(0, 10) < dateOfBirth) {
+    errors.measuredAt = "Enter the measurement time between birth and the encounter.";
+  } else if (measuredAt.slice(0, 10) !== day) {
+    errors.measuredAt = "Stale measurement: review and reweigh on the encounter date (IST).";
   }
-
-  if (draft.heightCm.trim()) {
-    const height = Number(draft.heightCm);
-    if (!Number.isFinite(height) || height <= 0) errors.heightCm = "Height must be a positive value in centimetres.";
-    else if (height > MAX_HEIGHT_CM) errors.heightCm = `Height above ${MAX_HEIGHT_CM} cm requires manual review.`;
+  if (draft.heightCm && (!positiveDecimal(draft.heightCm) || Number(draft.heightCm) > MAX_HEIGHT_CM)) {
+    errors.heightCm = "Enter a positive height up to " + MAX_HEIGHT_CM + " cm.";
   }
+  if (draft.reference.length > 80) errors.reference = "Use at most 80 characters.";
+  if (Object.keys(errors).length || !age) return { errors };
+  return { errors, patient: {
+    reference: draft.reference.trim() || undefined, age, dateOfBirth, encounterAt, measuredAt,
+    weightSource: "MEASURED", weightKg: Number(draft.weightKg),
+    heightCm: draft.heightCm ? Number(draft.heightCm) : undefined,
+  } };
+}
 
-  if (draft.reference.length > 80) errors.reference = "Reference must be 80 characters or fewer.";
-
-  if (Object.keys(errors).length > 0) return { errors };
-  return {
-    errors,
-    patient: {
-      reference: draft.reference.trim() || undefined,
-      age: { years: years as number, months: months as number },
-      dateOfBirth: draft.dateOfBirth || undefined,
-      weightKg: weight,
-      heightCm: draft.heightCm.trim() ? Number(draft.heightCm) : undefined,
-    },
-  };
+// Recheck at each engine boundary, not just in the form.
+export function eligibleMeasurement(input: Partial<Measurement> | null | undefined, weight: number | null | undefined, age: PatientAge | null | undefined) {
+  if (!input?.dateOfBirth || !input.measuredAt || !input.encounterAt || !age || !weight || weight > MANUAL_REVIEW_WEIGHT_KG) return false;
+  const { patient } = validatePatientDraft({
+    dateOfBirth: input.dateOfBirth, measuredAt: input.measuredAt, encounterAt: input.encounterAt,
+    reference: "", heightCm: "", weightKg: String(weight), measured: input.weightSource === "MEASURED",
+  });
+  return patient?.weightKg === weight && patient.age.years === age.years &&
+    patient.age.months === age.months && patient.age.days === age.days;
 }
