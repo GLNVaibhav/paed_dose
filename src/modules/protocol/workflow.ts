@@ -57,13 +57,13 @@ export function recordReview(
   review: ProtocolReview,
   sources: readonly ClinicalSource[] = [],
 ): ProtocolWorkflowResult {
-  if (draft.lifecycleStatus !== "UNDER_CLINICAL_REVIEW" && draft.lifecycleStatus !== "REVISION_REQUIRED")
+  if (draft.lifecycleStatus !== "UNDER_CLINICAL_REVIEW")
     return issueResult(
       draft,
       [
         {
           code: "INVALID_REVIEW_STATE",
-          message: "Only submitted or revision-requested protocols can receive a review decision.",
+          message: "Only a pending submission can receive a review decision.",
         },
       ],
       "Review cannot be recorded in the current lifecycle state.",

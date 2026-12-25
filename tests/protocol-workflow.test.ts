@@ -3,15 +3,11 @@ import test from "node:test";
 import { clinicalSources } from "@/data/protocol-sources";
 import { protocolTemplates } from "@/data/protocol-templates";
 import { activateProtocol, archiveProtocol, createNewProtocolVersion, recordReview, submitProtocol, toCalculationReadyProtocol } from "@/modules/protocol/workflow";
-import type { ClinicalSource, ProtocolDraft, ProtocolReview } from "@/modules/protocol/types";
+import type { ProtocolReview } from "@/modules/protocol/types";
 import { validateProtocolStructure } from "@/modules/protocol/validation";
 
-const source: ClinicalSource = { sourceId: "source-test", sourceName: "Synthetic source fixture", issuingOrganisation: "Synthetic test fixture", sourceType: "GOVERNMENT_GUIDELINE", publicationTitle: "Synthetic protocol testing source", publicationVersion: "test-1", accessDate: "2026-01-01", quality: "ACCEPTABLE" };
+import { source, completeDraft } from "./fixtures/review";
 const medication = { id: "synthetic-medication", genericName: "Synthetic medication", brandNames: [], category: "Fever & Pain" as const, therapeuticClass: null, description: "Test only", formulations: [], administrationRoutes: [], contraindicationReference: null, sourceReferenceIds: [], verificationStatus: "VERIFIED" as const, lastReviewedAt: "2026-01-01" };
-
-function completeDraft(): ProtocolDraft {
-  return { ...protocolTemplates[0], protocolId: "synthetic-protocol-v1", medicationId: medication.id, protocolName: "Synthetic protocol", indication: "Synthetic indication", indicationDescription: "Test-only indication", version: "1.0.0", doseBasis: "FIXED_DOSE", doseValue: 1, doseUnit: "mg", frequency: { dosesPerDay: 1, label: "synthetic frequency" }, roundingPolicy: { mode: "NONE", description: "Synthetic test policy" }, minimumAgeMonths: 0, maximumAgeMonths: 216, minimumWeightKg: 1, maximumWeightKg: 100, permittedRoutes: ["synthetic-route"], permittedFormulations: [{ formulationId: "synthetic-formulation", dosageForm: "OTHER", administrationRoute: "synthetic-route", tabletSplitting: "NOT_PERMITTED" }], formulationId: "synthetic-formulation", sourceIds: [source.sourceId], createdBy: "author", lifecycleStatus: "DRAFT" };
-}
 
 test("templates are empty and structurally incomplete", () => {
   assert.equal(protocolTemplates.length, 5);

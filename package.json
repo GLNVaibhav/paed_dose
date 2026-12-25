@@ -11,7 +11,7 @@
     "test": "node --import tsx --test \"tests/**/*.test.ts\""
   },
   "dependencies": {
-    "@types/node": "20.17.12",
+    "@types/node": "24.10.1",
     "@types/react": "18.3.18",
     "@types/react-dom": "18.3.5",
     "class-variance-authority": "0.7.1",
@@ -22,7 +22,8 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "tailwind-merge": "2.6.0",
-    "tailwindcss-animate": "1.0.7"
+    "tailwindcss-animate": "1.0.7",
+    "zod": "3.25.76"
   },
   "devDependencies": {
     "autoprefixer": "10.4.20",
